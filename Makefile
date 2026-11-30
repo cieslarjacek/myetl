@@ -25,7 +25,7 @@ PYCODESTYLE_ARGS := --max-line-length=79 --max-doc-length=72 \
 PY_SOURCES := src tests scripts
 
 .PHONY: help sync lock format format-check lint typecheck test coverage check \
-	fixtures clean
+	run fixtures clean
 
 help: ## List available recipes
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -58,6 +58,9 @@ coverage: ## Run the test suite with branch coverage
 	$(UV_RUN) pytest --cov --cov-report=term-missing
 
 check: format-check lint typecheck test ## Run all quality gates (same set as CI)
+
+run: ## Run the ETL once and write data/output/myetl.csv (needs network)
+	$(UV_RUN) python -m myetl
 
 fixtures: ## Re-record test fixtures from the live sources (needs network)
 	$(UV_RUN) python scripts/record_fixtures.py
