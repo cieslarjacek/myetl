@@ -31,6 +31,8 @@ Status: **approved** (step 4, updated 2026-11-30).
 
 ## 1. Scope
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | Item | Value |
 |---|---|
 | Countries | EU27 + Norway + Iceland (29). Liechtenstein is excluded: its electricity and price data are too sparse. |
@@ -39,6 +41,8 @@ Status: **approved** (step 4, updated 2026-11-30).
 | Join keys | OWID and World Bank: ISO 3166-1 alpha-3 code. Eurostat: country name (its responses carry no ISO code). |
 
 ### Countries and their keys
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 The output name and Eurostat's label are the same for all 29 countries
 today; they are kept separate so a label change at Eurostat needs only a
@@ -64,6 +68,8 @@ table update. `make fixtures` fails if a label matches no Eurostat data.
 
 ## 2. Sources
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 Raw data is fetched broadly on purpose, as it would be in practice: whole
 files and all countries and aggregates. Selecting, reshaping, matching and
 aggregating happen in the transform step.
@@ -79,6 +85,8 @@ Every response is checked on arrival, before it is used or cached
 A failed check stops that source with an error naming the URL.
 
 ### Raw-data cache
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 The raw responses of each source are kept as one snapshot per source
 (`myetl.extract.cache`, one zip file per source in `MYETL_CACHE_DIR`, default
@@ -102,6 +110,8 @@ The raw responses of each source are kept as one snapshot per source
 
 ### 2.1 Our World in Data: energy dataset
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | Item | Value |
 |---|---|
 | Request | `GET https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv` |
@@ -113,6 +123,8 @@ The raw responses of each source are kept as one snapshot per source
 | Attribution | "Our World in Data, based on Ember – Yearly Electricity Data (2026)" |
 
 ### 2.2 Eurostat: SDMX 3.0 API
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 | Item | Value |
 |---|---|
@@ -179,6 +191,8 @@ rule 9).
 
 ### 2.3 World Bank: Indicators API v2
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | Item | Value |
 |---|---|
 | Request | `GET https://api.worldbank.org/v2/country/all/indicator/{code}?format=json&date=1990:{last}&per_page=1000&page={n}`, one series of requests per indicator, following pages until `page == pages`. `{last}` is the current calendar year (UTC) at run time. |
@@ -190,6 +204,8 @@ rule 9).
 
 ## 3. Output data specification
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 CSV: UTF-8, comma-separated, header row, `.` as the decimal separator,
 empty field for a missing value, sorted by `country_iso3` then `year`.
 24 columns. Each value column is rounded to the decimals given below
@@ -198,6 +214,8 @@ a column with 0 decimals is written as an integer.
 
 ### 3.1 Keys
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | # | Column | Type | Description |
 |---|---|---|---|
 | 1 | `country_iso3` | string | ISO 3166-1 alpha-3 code |
@@ -205,6 +223,8 @@ a column with 0 decimals is written as an integer.
 | 3 | `year` | integer | Calendar year |
 
 ### 3.2 OWID
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 | # | Column | Type | Unit | Decimals | OWID column |
 |---|---|---|---|---|---|
@@ -221,6 +241,8 @@ a column with 0 decimals is written as an integer.
 
 ### 3.3 Eurostat
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | # | Column | Type | Unit | Decimals | Source |
 |---|---|---|---|---|---|
 | 14 | `res_share_overall_pct` | float | % of gross final energy consumption | 3 | `nrg_ind_ren`, `REN` |
@@ -233,12 +255,16 @@ a column with 0 decimals is written as an integer.
 
 ### 3.4 World Bank
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | # | Column | Type | Unit | Decimals | Source |
 |---|---|---|---|---|---|
 | 21 | `gdp_per_capita_ppp_const2021_intl_usd` | float | constant 2021 international $ | 2 | `NY.GDP.MKTP.PP.KD` ÷ `SP.POP.TOTL` |
 | 22 | `population` | integer | people | 0 | `SP.POP.TOTL` |
 
 ### 3.5 Derived
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 | # | Column | Type | Unit | Decimals | Formula |
 |---|---|---|---|---|---|
@@ -249,6 +275,8 @@ A computed value (columns 16–21, 23, 24) is empty when any of its inputs
 is empty.
 
 ## 4. Rules
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 1. **Grid.** The output has a row for every country × year in scope.
    Every source is left-joined onto that grid, so a missing upstream value
@@ -297,6 +325,8 @@ is empty.
    output is unchanged by it.
 
 ## 5. Test fixtures
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 `make fixtures` (script `scripts/record_fixtures.py`) records a time
 slice of every source into `tests/fixtures/`, using the same request
