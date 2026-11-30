@@ -1,4 +1,4 @@
-"""Observation data frames built by hand, for the transformer tests.
+"""Observation data frames for the transformer and pipeline tests.
 
 On the test path (``pythonpath`` and ``mypy_path`` in
 ``pyproject.toml``), like ``scripts/`` for the fixture recorder.
@@ -9,12 +9,15 @@ __all__ = [
     "COMPARED_DECIMALS",
     "OBSERVATION_HEADER",
     "ObservationRow",
+    "YearMonths",
+    "annual_values",
     "monthly_rows",
     "observation_df",
     "observation_rows",
 ]
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 import pandas as pd
 
@@ -55,11 +58,34 @@ def observation_rows(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class YearMonths:
+    """Months of one year, e.g. the months a variable has a value."""
+
+    year: int
+    months: Iterable[int]
+
+
 def monthly_rows(
-    country: str, variable: str, year: int, months: Iterable[int]
+    country: str, variable: str, year_months: YearMonths
 ) -> list[ObservationRow]:
     """Return one observation of 1.0 per month."""
-    return [(country, year, month, variable, 1.0) for month in months]
+    return [
+        (country, year_months.year, month, variable, 1.0)
+        for month in year_months.months
+    ]
+
+
+def annual_values(
+    df: pd.DataFrame, header: list[str] = OBSERVATION_HEADER
+) -> dict[tuple[str, int, str], float]:
+    """Return ``(country, year, variable) -> value`` of annual rows."""
+    return {
+        (str(country), int(year), str(variable)): float(value)
+        for country, year, _sub_period, variable, value in df.loc[
+            :, header
+        ].itertuples(index=False, name=None)
+    }
 
 
 ALL_MONTHS = range(1, 13)

@@ -29,14 +29,14 @@ CSV_ENCODING: Final[str] = "utf-8"
 
 
 class Reader(Protocol):
-    """Turns the responses of one resource into one data frame."""
+    """Turns responses into one data frame."""
 
     def read(self, responses: Sequence[SourceResponse]) -> pd.DataFrame:
         """Return the responses as one data frame.
 
         Args:
-            responses: Every response of one resource, e.g. all pages of
-                one World Bank indicator.
+            responses: Responses to read, e.g. all pages of the
+                World Bank indicators.
 
         Returns:
             The rows of all responses, in response order.

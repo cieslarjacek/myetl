@@ -17,14 +17,18 @@ __all__ = [
     "POPULATION",
     "REQUEST_URL_SETTINGS",
     "URL_SAFE_CHARACTERS",
+    "EndpointSettings",
     "Indicator",
     "JsonObject",
     "Page",
+    "QuerySettings",
+    "RecordField",
     "RequestUrlSettings",
     "fetch_indicators",
     "parse_page",
 ]
 
+import enum
 import itertools
 import json
 from collections.abc import Iterable
@@ -58,6 +62,20 @@ PAGE_SIZE: Final[int] = 1000
 #: "1990%3A2025").
 URL_SAFE_CHARACTERS: Final[str] = ":"
 
+
+class RecordField(enum.StrEnum):
+    """Record fields the project reads; nested fields use dots."""
+
+    #: ISO 3166-1 alpha-3 code (``country.id`` is alpha-2).
+    COUNTRY = "countryiso3code"
+    #: Year, e.g. ``"2009"``.
+    DATE = "date"
+    #: Indicator code, e.g. ``"NY.GDP.MKTP.PP.KD"``.
+    INDICATOR = "indicator.id"
+    #: A number, or ``null`` when the value is missing.
+    VALUE = "value"
+
+
 #: Longest part of an unexpected response quoted in an error message.
 _ERROR_EXCERPT_CHARACTERS: Final[int] = 200
 
@@ -80,15 +98,24 @@ def _validate_positive(name: str, value: int) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class RequestUrlSettings:
-    """How request URLs are built.
+class EndpointSettings:
+    """Path of request URLs.
 
-    The defaults are the module constants, so the pipeline uses
-    :data:`REQUEST_URL_SETTINGS`; other values are for tests (for
-    example a small page size, to get several pages).
+    The indicator path ``country/all/indicator/<CODE>`` is appended to
+    :attr:`base_url`.
 
     Attributes:
-        base_url: API endpoint; the indicator path is appended to it.
+        base_url: API endpoint.
+    """
+
+    base_url: str = API_BASE_URL
+
+
+@dataclass(frozen=True, slots=True)
+class QuerySettings:
+    """Query of request URLs, apart from the years and page number.
+
+    Attributes:
         format_params: Query parameters that select the response
             format.
         page_size: Rows per page.
@@ -98,7 +125,6 @@ class RequestUrlSettings:
         ValueError: If ``page_size`` is less than 1.
     """
 
-    base_url: str = API_BASE_URL
     format_params: tuple[tuple[str, str], ...] = FORMAT_PARAMS
     page_size: int = PAGE_SIZE
     safe_characters: str = URL_SAFE_CHARACTERS
@@ -106,6 +132,23 @@ class RequestUrlSettings:
     def __post_init__(self) -> None:
         """Reject a page size below 1."""
         _validate_positive("page_size", self.page_size)
+
+
+@dataclass(frozen=True, slots=True)
+class RequestUrlSettings:
+    """How request URLs are built.
+
+    The defaults are the module constants, so the pipeline uses
+    :data:`REQUEST_URL_SETTINGS`; other values are for tests (for
+    example a small page size, to get several pages).
+
+    Attributes:
+        endpoint: Path of the URL.
+        query: Query of the URL.
+    """
+
+    endpoint: EndpointSettings = EndpointSettings()
+    query: QuerySettings = QuerySettings()
 
 
 #: Request URL settings used by the pipeline.
@@ -228,16 +271,18 @@ class Indicator:
                 f"got {page_number}"
             )
 
+        query_settings = request_settings.query
         query_params = [
-            *request_settings.format_params,
+            *query_settings.format_params,
             ("date", f"{year_range.first}:{year_range.last}"),
-            ("per_page", str(request_settings.page_size)),
+            ("per_page", str(query_settings.page_size)),
             ("page", str(page_number)),
         ]
-        query = urlencode(query_params, safe=request_settings.safe_characters)
+        query = urlencode(query_params, safe=query_settings.safe_characters)
         indicator_path = f"country/all/indicator/{self.code}"
+        base_url = request_settings.endpoint.base_url
 
-        return f"{request_settings.base_url}/{indicator_path}?{query}"
+        return f"{base_url}/{indicator_path}?{query}"
 
     def fetch_pages(
         self,

@@ -27,7 +27,7 @@ import json
 import logging
 import shutil
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -41,7 +41,7 @@ from myetl.http_client import (
     HttpFetcher,
     create_http_client,
 )
-from myetl.scope import EUROSTAT_NAMES, ISO3_CODES, YearRange
+from myetl.scope import ISO3_BY_EUROSTAT_NAME, ISO3_BY_ISO3, YearRange
 from myetl.sources import eurostat, owid, worldbank
 from myetl.sources.response_validation import ResponseFormatError
 
@@ -113,7 +113,7 @@ EUROSTAT_SLICES: Final[tuple[EurostatSlice, ...]] = (
 
 #: Small page size, so the World Bank slice spans several pages.
 WORLD_BANK_URL_SETTINGS: Final[worldbank.RequestUrlSettings] = (
-    worldbank.RequestUrlSettings(page_size=200)
+    worldbank.RequestUrlSettings(query=worldbank.QuerySettings(page_size=200))
 )
 
 #: Output locations (this file lives in ``<repo>/scripts/``).
@@ -203,7 +203,7 @@ def to_json_bytes(document: object) -> bytes:
 
 
 def validate_countries(
-    found: Iterable[str], expected: frozenset[str], source: str
+    found: Iterable[str], expected: Set[str], source: str
 ) -> None:
     """Raise if a country key in scope is missing from a source.
 
@@ -245,14 +245,16 @@ def record_owid(url_fetcher: Fetcher) -> list[Fixture]:
     response = owid.fetch_energy_csv(url_fetcher)
     csv_text = response.content.decode("utf-8")
     csv_header, *rows = csv.reader(io.StringIO(csv_text, newline=""))
-    year_column_index = csv_header.index("year")
-    iso_column_index = csv_header.index("iso_code")
+    year_column_index = csv_header.index(owid.Column.YEAR)
+    iso_column_index = csv_header.index(owid.Column.ISO_CODE)
     slice_rows = [
         row for row in rows if int(row[year_column_index]) in SLICE_YEARS
     ]
 
     validate_countries(
-        (row[iso_column_index] for row in slice_rows), ISO3_CODES, "OWID"
+        (row[iso_column_index] for row in slice_rows),
+        ISO3_BY_ISO3.keys(),
+        "OWID",
     )
     slice_csv = to_csv_bytes(csv_header, slice_rows)
 
@@ -287,7 +289,7 @@ def record_eurostat(url_fetcher: Fetcher) -> list[Fixture]:
         fixture, labels = _record_eurostat_slice(url_fetcher, eurostat_slice)
         fixtures.append(fixture)
         labels_seen |= labels
-    validate_countries(labels_seen, EUROSTAT_NAMES, "Eurostat")
+    validate_countries(labels_seen, ISO3_BY_EUROSTAT_NAME.keys(), "Eurostat")
     return fixtures
 
 
@@ -308,7 +310,7 @@ def _record_eurostat_slice(
         url_fetcher, eurostat_slice.period_range
     )
     labels_found = geo_labels(response.content)
-    absent_labels = sorted(EUROSTAT_NAMES - labels_found)
+    absent_labels = sorted(ISO3_BY_EUROSTAT_NAME.keys() - labels_found)
 
     if absent_labels:
         report("note", f"{dataset_code} has no data for: {absent_labels}")
@@ -334,7 +336,7 @@ def geo_labels(csv_content: bytes) -> frozenset[str]:
     column_codes = [
         eurostat.get_value_code(column_name) for column_name in csv_header
     ]
-    geo_column_index = column_codes.index(eurostat.GEO_COLUMN)
+    geo_column_index = column_codes.index(eurostat.Column.GEO)
 
     return frozenset(
         eurostat.get_value_label(row[geo_column_index]) for row in rows
@@ -392,7 +394,7 @@ def _record_indicator(
     ):
         page_rows = worldbank.parse_page(page_response).rows
         country_codes_found.update(
-            str(row["countryiso3code"]) for row in page_rows
+            str(row[worldbank.RecordField.COUNTRY]) for row in page_rows
         )
         indented_json = to_json_bytes(json.loads(page_response.content))
         fixture_path = indicator_folder / f"page-{page_number}.json"
@@ -400,7 +402,7 @@ def _record_indicator(
             Fixture(fixture_path, page_response.url, indented_json)
         )
 
-    validate_countries(country_codes_found, ISO3_CODES, source_name)
+    validate_countries(country_codes_found, ISO3_BY_ISO3.keys(), source_name)
     if len(fixtures) < 2:
         raise RecordingError(
             f"{source_name} fits on one page; lower page size"

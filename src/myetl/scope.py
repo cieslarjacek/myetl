@@ -7,14 +7,16 @@ code, Eurostat by its English label (its responses carry no ISO code).
 
 __all__ = [
     "COUNTRIES",
-    "EUROSTAT_NAMES",
     "FIRST_YEAR",
-    "ISO3_CODES",
+    "ISO3_BY_EUROSTAT_NAME",
+    "ISO3_BY_ISO3",
     "Country",
     "YearRange",
 ]
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Final
 
 
@@ -102,13 +104,14 @@ COUNTRIES: Final[tuple[Country, ...]] = (
     Country("SWE", "Sweden"),
 )
 
-#: Join keys of the countries in scope: ISO3 codes for OWID and the
-#: World Bank, labels for Eurostat.
-ISO3_CODES: Final[frozenset[str]] = frozenset(
-    country.iso3 for country in COUNTRIES
+#: Source key -> ISO3 code of each country in scope, for sources keyed
+#: by ISO3 code (OWID, World Bank) and by label (Eurostat). The keys
+#: are the join keys; use ``.keys()`` where a set is needed.
+ISO3_BY_ISO3: Final[Mapping[str, str]] = MappingProxyType(
+    {country.iso3: country.iso3 for country in COUNTRIES}
 )
-EUROSTAT_NAMES: Final[frozenset[str]] = frozenset(
-    country.eurostat_name for country in COUNTRIES
+ISO3_BY_EUROSTAT_NAME: Final[Mapping[str, str]] = MappingProxyType(
+    {country.eurostat_name: country.iso3 for country in COUNTRIES}
 )
 
 #: First year in the output. The last year comes from the data.

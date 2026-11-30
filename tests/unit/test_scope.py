@@ -46,9 +46,15 @@ def test_eurostat_alias_overrides_name() -> None:
     assert country.eurostat_name == "Czech Republic"
 
 
-def test_key_sets_match_country_table() -> None:
-    assert {c.iso3 for c in COUNTRIES} == scope.ISO3_CODES
-    assert {c.eurostat_name for c in COUNTRIES} == scope.EUROSTAT_NAMES
+def test_iso3_keys_map_every_country_to_itself() -> None:
+    assert dict(scope.ISO3_BY_ISO3) == {c.iso3: c.iso3 for c in COUNTRIES}
+
+
+def test_eurostat_names_map_to_iso3() -> None:
+    assert dict(scope.ISO3_BY_EUROSTAT_NAME) == {
+        c.eurostat_name: c.iso3 for c in COUNTRIES
+    }
+    assert scope.ISO3_BY_EUROSTAT_NAME["Greece"] == "GRC"
 
 
 def test_first_year() -> None:

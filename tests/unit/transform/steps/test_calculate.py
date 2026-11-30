@@ -3,6 +3,7 @@
 import pytest
 from observation_dfs import (
     ALL_MONTHS,
+    YearMonths,
     monthly_rows,
     observation_df,
     observation_rows,
@@ -81,8 +82,8 @@ def test_deriving_an_existing_variable_fails() -> None:
 
 def test_complete_months_are_summed_to_a_year() -> None:
     df = observation_df(
-        monthly_rows("AUT", "TOTAL", 2017, ALL_MONTHS)
-        + monthly_rows("AUT", "TOTAL", 2018, range(1, 7))
+        monthly_rows("AUT", "TOTAL", YearMonths(2017, ALL_MONTHS))
+        + monthly_rows("AUT", "TOTAL", YearMonths(2018, range(1, 7)))
     )
 
     annual_df = YearAggregator(12, Aggregation.SUM).apply(df)
@@ -113,7 +114,7 @@ def test_annual_values_pass_through_aggregation() -> None:
 
 
 def test_sub_period_beyond_year_fails() -> None:
-    df = observation_df(monthly_rows("AUT", "TOTAL", 2017, [1, 3]))
+    df = observation_df(monthly_rows("AUT", "TOTAL", YearMonths(2017, [1, 3])))
 
     with pytest.raises(DfFormatError, match=r"above 2, found \[1, 3\]"):
         YearAggregator(2, Aggregation.MEAN).apply(df)

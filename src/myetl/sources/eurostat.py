@@ -11,7 +11,6 @@ __all__ = [
     "API_BASE_URL",
     "DATAFLOW_VERSION",
     "FORMAT_PARAMS",
-    "GEO_COLUMN",
     "HOUSEHOLD_PRICE",
     "LABEL_SEPARATOR",
     "MONTHLY_GENERATION",
@@ -20,18 +19,25 @@ __all__ = [
     "REQUIRED_COLUMNS",
     "RES_SHARE",
     "URL_SAFE_CHARACTERS",
+    "Column",
     "Dataset",
     "DimensionFilter",
+    "EndpointSettings",
+    "EnergyProduct",
     "Period",
     "PeriodRange",
+    "QuerySettings",
     "RequestUrlSettings",
+    "VariableCodes",
     "fetch_datasets",
     "get_value_code",
     "get_value_label",
 ]
 
-from collections.abc import Iterable
+import enum
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Final
 from urllib.parse import urlencode
 
@@ -49,7 +55,8 @@ API_BASE_URL: Final[str] = (
     "dataflow/ESTAT"
 )
 
-#: Dataflow version used by all datasets of this project.
+#: Version of every dataflow: Eurostat keeps the dataflows of its
+#: statistical datasets at 1.0 (API FAQ).
 DATAFLOW_VERSION: Final[str] = "1.0"
 
 #: Response format: SDMX-CSV 2.0, uncompressed, coded values labelled.
@@ -66,16 +73,21 @@ URL_SAFE_CHARACTERS: Final[str] = "[],:"
 #: Separates the code from the label in a coded value.
 LABEL_SEPARATOR: Final[str] = ": "
 
-#: Code of the column that holds the country or aggregate.
-GEO_COLUMN: Final[str] = "geo"
+
+class Column(enum.StrEnum):
+    """Codes of the SDMX-CSV columns every dataset has."""
+
+    #: Country or aggregate.
+    GEO = "geo"
+    #: Period, e.g. ``"2008-S1"``.
+    PERIOD = "TIME_PERIOD"
+    #: Value, as text.
+    VALUE = "OBS_VALUE"
+
 
 #: Codes of the SDMX-CSV columns the project reads. Header names are
 #: labelled too (``"TIME_PERIOD: Time"``), so match them by code.
-REQUIRED_COLUMNS: Final[tuple[str, ...]] = (
-    GEO_COLUMN,
-    "TIME_PERIOD",
-    "OBS_VALUE",
-)
+REQUIRED_COLUMNS: Final[tuple[str, ...]] = tuple(Column)
 
 #: A period in a dataset's frequency (``"2008"``, ``"2008-S1"`` or
 #: ``"2008-01"``). ``None`` leaves that end of a range open.
@@ -86,6 +98,33 @@ type PeriodRange = tuple[Period, Period]
 
 
 @dataclass(frozen=True, slots=True)
+class EndpointSettings:
+    """Path of request URLs: ``<base_url>/<DATASET>/<version>``.
+
+    Attributes:
+        base_url: Data endpoint.
+        dataflow_version: Version of every dataflow requested.
+    """
+
+    base_url: str = API_BASE_URL
+    dataflow_version: str = DATAFLOW_VERSION
+
+
+@dataclass(frozen=True, slots=True)
+class QuerySettings:
+    """Query of request URLs, apart from the dimension filters.
+
+    Attributes:
+        format_params: Query parameters that select the response
+            format.
+        safe_characters: Characters kept unescaped in the query.
+    """
+
+    format_params: tuple[tuple[str, str], ...] = FORMAT_PARAMS
+    safe_characters: str = URL_SAFE_CHARACTERS
+
+
+@dataclass(frozen=True, slots=True)
 class RequestUrlSettings:
     """How request URLs are built.
 
@@ -93,16 +132,12 @@ class RequestUrlSettings:
     :data:`REQUEST_URL_SETTINGS`. Other values are for tests.
 
     Attributes:
-        base_url: Data endpoint. The dataset code and version are
-            appended to it.
-        format_params: Query parameters that select the response
-            format.
-        safe_characters: Characters kept unescaped in the query.
+        endpoint: Path of the URL.
+        query: Query of the URL.
     """
 
-    base_url: str = API_BASE_URL
-    format_params: tuple[tuple[str, str], ...] = FORMAT_PARAMS
-    safe_characters: str = URL_SAFE_CHARACTERS
+    endpoint: EndpointSettings = EndpointSettings()
+    query: QuerySettings = QuerySettings()
 
 
 #: Request URL settings used by the pipeline.
@@ -160,18 +195,33 @@ class DimensionFilter:
 
 
 @dataclass(frozen=True, slots=True)
+class VariableCodes:
+    """Where a dataset's variables are and which become output columns.
+
+    Attributes:
+        source_column: Code of the column whose values tell the
+            variables apart, e.g. ``currency`` (``EUR``, ``PPS``).
+        output_columns: Variable code -> output column, for the codes
+            that become output columns as they are.
+    """
+
+    source_column: str
+    output_columns: Mapping[str, str]
+
+
+@dataclass(frozen=True, slots=True)
 class Dataset:
     """A Eurostat dataflow with this project's fixed filters.
 
     Attributes:
         code: Dataset code, e.g. ``nrg_ind_ren``.
         filters: Fixed dimension filters.
-        version: Dataflow version.
+        variables: Where the variables are, and their output columns.
     """
 
     code: str
     filters: tuple[DimensionFilter, ...]
-    version: str = DATAFLOW_VERSION
+    variables: VariableCodes
 
     def create_request_url(
         self,
@@ -193,16 +243,19 @@ class Dataset:
         """
         filters = [*self.filters, *_time_filter(period_range)]
         query_params = [
-            *request_settings.format_params,
+            *request_settings.query.format_params,
             *(
                 dimension_filter.as_query_param()
                 for dimension_filter in filters
             ),
         ]
-        query = urlencode(query_params, safe=request_settings.safe_characters)
-        dataflow_path = f"{self.code.upper()}/{self.version}"
+        endpoint = request_settings.endpoint
+        query = urlencode(
+            query_params, safe=request_settings.query.safe_characters
+        )
+        dataflow_path = f"{self.code.upper()}/{endpoint.dataflow_version}"
 
-        return f"{request_settings.base_url}/{dataflow_path}?{query}"
+        return f"{endpoint.base_url}/{dataflow_path}?{query}"
 
     def fetch_csv(
         self, url_fetcher: Fetcher, period_range: PeriodRange | None = None
@@ -268,6 +321,15 @@ RES_SHARE: Final[Dataset] = Dataset(
         DimensionFilter("UNIT", ("PC",)),
         DimensionFilter("NRG_BAL", ("REN", "REN_ELC")),
     ),
+    variables=VariableCodes(
+        source_column="nrg_bal",
+        output_columns=MappingProxyType(
+            {
+                "REN": "res_share_overall_pct",
+                "REN_ELC": "res_share_electricity_pct",
+            }
+        ),
+    ),
 )
 
 #: Household electricity price per kWh, semi-annual: band DC
@@ -283,10 +345,38 @@ HOUSEHOLD_PRICE: Final[Dataset] = Dataset(
         DimensionFilter("TAX", ("I_TAX",)),
         DimensionFilter("CURRENCY", ("EUR", "PPS")),
     ),
+    variables=VariableCodes(
+        source_column="currency",
+        output_columns=MappingProxyType(
+            {
+                "EUR": "household_price_eur_per_kwh",
+                "PPS": "household_price_pps_per_kwh",
+            }
+        ),
+    ),
 )
 
-#: Net electricity generation (GWh), monthly; summed to years
-#: downstream.
+
+class EnergyProduct(enum.StrEnum):
+    """SIEC codes of the monthly generation.
+
+    SIEC is Eurostat's Standard International Energy Product
+    Classification.
+    """
+
+    #: All fuels.
+    TOTAL = "TOTAL"
+    #: Renewables and biofuels.
+    RENEWABLES = "RA000"
+    #: Combustible fuels, fossil and renewable.
+    COMBUSTIBLE_FUELS = "CF"
+    #: Renewable combustible fuels, e.g. biomass.
+    RENEWABLE_COMBUSTIBLE_FUELS = "CF_R"
+
+
+#: Net electricity generation (GWh), monthly; summed to years and
+#: converted to TWh downstream. Fossil generation, derived from ``CF``
+#: and ``CF_R``, gets its output column in the pipeline.
 #:
 #: * ``TOTAL``: all fuels, from 2008-01 (Croatia from 2011-01).
 #: * ``RA000``: renewables and biofuels, from 2017-01.
@@ -299,8 +389,19 @@ MONTHLY_GENERATION: Final[Dataset] = Dataset(
     code="nrg_cb_pem",
     filters=(
         DimensionFilter("FREQ", ("M",)),
-        DimensionFilter("SIEC", ("TOTAL", "RA000", "CF", "CF_R")),
+        DimensionFilter("SIEC", tuple(EnergyProduct)),
         DimensionFilter("UNIT", ("GWH",)),
+    ),
+    variables=VariableCodes(
+        source_column="siec",
+        output_columns=MappingProxyType(
+            {
+                EnergyProduct.TOTAL: "net_generation_eurostat_twh",
+                EnergyProduct.RENEWABLES: (
+                    "renewables_generation_eurostat_twh"
+                ),
+            }
+        ),
     ),
 )
 

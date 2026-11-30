@@ -5,6 +5,7 @@ import logging
 import pytest
 from observation_dfs import (
     ALL_MONTHS,
+    YearMonths,
     monthly_rows,
     observation_df,
     observation_rows,
@@ -96,7 +97,9 @@ def test_rule_on_absent_variable_is_skipped() -> None:
 
 
 def test_complete_months_have_no_gaps() -> None:
-    df = observation_df(monthly_rows("AUT", "CF", 2017, ALL_MONTHS))
+    df = observation_df(
+        monthly_rows("AUT", "CF", YearMonths(2017, ALL_MONTHS))
+    )
 
     assert find_gaps(df, periods_per_year=12) == []
 
@@ -104,8 +107,8 @@ def test_complete_months_have_no_gaps() -> None:
 def test_month_missing_inside_variable_is_a_gap() -> None:
     months = [month for month in ALL_MONTHS if month != 7]
     df = observation_df(
-        monthly_rows("NLD", "CF_R", 2017, months)
-        + monthly_rows("NLD", "CF_R", 2018, ALL_MONTHS)
+        monthly_rows("NLD", "CF_R", YearMonths(2017, months))
+        + monthly_rows("NLD", "CF_R", YearMonths(2018, ALL_MONTHS))
     )
 
     gaps = find_gaps(df, periods_per_year=12)
@@ -115,8 +118,8 @@ def test_month_missing_inside_variable_is_a_gap() -> None:
 
 def test_months_before_variable_start_in_first_year_are_a_gap() -> None:
     df = observation_df(
-        monthly_rows("ITA", "CF_R", 2019, range(3, 13))
-        + monthly_rows("ITA", "CF_R", 2020, ALL_MONTHS)
+        monthly_rows("ITA", "CF_R", YearMonths(2019, range(3, 13)))
+        + monthly_rows("ITA", "CF_R", YearMonths(2020, ALL_MONTHS))
     )
 
     gaps = find_gaps(df, periods_per_year=12)
@@ -126,8 +129,8 @@ def test_months_before_variable_start_in_first_year_are_a_gap() -> None:
 
 def test_year_in_progress_is_not_a_gap() -> None:
     df = observation_df(
-        monthly_rows("AUT", "CF", 2025, ALL_MONTHS)
-        + monthly_rows("AUT", "CF", 2026, range(1, 9))
+        monthly_rows("AUT", "CF", YearMonths(2025, ALL_MONTHS))
+        + monthly_rows("AUT", "CF", YearMonths(2026, range(1, 9)))
     )
 
     assert find_gaps(df, periods_per_year=12) == []
@@ -149,9 +152,9 @@ def test_whole_year_missing_inside_variable_is_a_gap() -> None:
 
 def test_gaps_are_found_per_country_and_variable() -> None:
     df = observation_df(
-        monthly_rows("AUT", "CF", 2017, range(1, 13, 2))
-        + monthly_rows("AUT", "CF", 2018, [1])
-        + monthly_rows("BEL", "CF", 2017, ALL_MONTHS)
+        monthly_rows("AUT", "CF", YearMonths(2017, range(1, 13, 2)))
+        + monthly_rows("AUT", "CF", YearMonths(2018, [1]))
+        + monthly_rows("BEL", "CF", YearMonths(2017, ALL_MONTHS))
     )
 
     gaps = find_gaps(df, periods_per_year=12)
@@ -164,8 +167,8 @@ def test_gaps_are_logged_and_df_passes_through(
 ) -> None:
     months = [month for month in ALL_MONTHS if month != 7]
     df = observation_df(
-        monthly_rows("NLD", "CF_R", 2017, months)
-        + monthly_rows("NLD", "CF_R", 2018, [1])
+        monthly_rows("NLD", "CF_R", YearMonths(2017, months))
+        + monthly_rows("NLD", "CF_R", YearMonths(2018, [1]))
     )
 
     with caplog.at_level(logging.INFO, logger="myetl.transform.steps"):
