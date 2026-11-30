@@ -5,6 +5,8 @@
 2. :mod:`~myetl.pipelines.owid`, :mod:`~myetl.pipelines.eurostat` and
    :mod:`~myetl.pipelines.worldbank`: the configured pipelines of each
    source, as data.
+3. :mod:`~myetl.pipelines.output_df`: every source's observations
+   as the output data frame, one row per country and year, and its CSV.
 
 Every pipeline returns observations for the countries in scope, keyed
 by ISO3 code, one value per year from :data:`myetl.scope.FIRST_YEAR`,
