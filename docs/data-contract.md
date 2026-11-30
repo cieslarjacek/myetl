@@ -2,22 +2,47 @@
 
 What `myetl` fetches, from where, under which terms and what the output
 CSV contains. The scope is implemented in
-[`src/myetl/scope.py`](../src/myetl/scope.py) and the requests in
-[`src/myetl/sources/`](../src/myetl/sources/), one module per source.
-This document and that code change together.
+[`src/myetl/scope.py`](../src/myetl/scope.py), the requests in
+[`src/myetl/sources/`](../src/myetl/sources/), one module per source,
+and the transform in [`src/myetl/transform/`](../src/myetl/transform/)
+(generic transformers) and [`src/myetl/pipelines/`](../src/myetl/pipelines/)
+(per-source pipelines and the output data frame). This document and
+that code change together.
 
-Status: **approved** (step 2, merged 2026-10-27).
+Status: **approved** (step 4, updated 2026-11-30).
+
+## Contents
+
+- [1. Scope](#1-scope)
+  - [Countries and their keys](#countries-and-their-keys)
+- [2. Sources](#2-sources)
+  - [Raw-data cache](#raw-data-cache)
+  - [2.1 Our World in Data: energy dataset](#21-our-world-in-data-energy-dataset)
+  - [2.2 Eurostat: SDMX 3.0 API](#22-eurostat-sdmx-30-api)
+  - [2.3 World Bank: Indicators API v2](#23-world-bank-indicators-api-v2)
+- [3. Output data specification](#3-output-data-specification)
+  - [3.1 Keys](#31-keys)
+  - [3.2 OWID](#32-owid)
+  - [3.3 Eurostat](#33-eurostat)
+  - [3.4 World Bank](#34-world-bank)
+  - [3.5 Derived](#35-derived)
+- [4. Rules](#4-rules)
+- [5. Test fixtures](#5-test-fixtures)
 
 ## 1. Scope
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 | Item | Value |
 |---|---|
 | Countries | EU27 + Norway + Iceland (29). Liechtenstein is excluded: its electricity and price data are too sparse. |
-| Years | From 2000 to the latest year for which any source has data for any country in scope. |
+| Years | From 2000 to the latest year in which any source has an annual value for any country in scope. |
 | Grain | One row per country and year: the full grid of 29 countries × all years, also where a source has no data. |
 | Join keys | OWID and World Bank: ISO 3166-1 alpha-3 code. Eurostat: country name (its responses carry no ISO code). |
 
 ### Countries and their keys
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 The output name and Eurostat's label are the same for all 29 countries
 today; they are kept separate so a label change at Eurostat needs only a
@@ -43,6 +68,8 @@ table update. `make fixtures` fails if a label matches no Eurostat data.
 
 ## 2. Sources
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 Raw data is fetched broadly on purpose, as it would be in practice: whole
 files and all countries and aggregates. Selecting, reshaping, matching and
 aggregating happen in the transform step.
@@ -58,6 +85,8 @@ Every response is checked on arrival, before it is used or cached
 A failed check stops that source with an error naming the URL.
 
 ### Raw-data cache
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 The raw responses of each source are kept as one snapshot per source
 (`myetl.extract.cache`, one zip file per source in `MYETL_CACHE_DIR`, default
@@ -81,6 +110,8 @@ The raw responses of each source are kept as one snapshot per source
 
 ### 2.1 Our World in Data: energy dataset
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | Item | Value |
 |---|---|
 | Request | `GET https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv` |
@@ -92,6 +123,8 @@ The raw responses of each source are kept as one snapshot per source
 | Attribution | "Our World in Data, based on Ember – Yearly Electricity Data (2026)" |
 
 ### 2.2 Eurostat: SDMX 3.0 API
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 | Item | Value |
 |---|---|
@@ -130,7 +163,8 @@ period published.
 The table shows where each series starts. A period missing inside a
 series also leaves that year empty (section 4, rule 3): for example,
 `CF_R` for the Netherlands has no value for 2017-07, so its 2017 fossil
-value is empty. The transform step reports every such gap.
+value is empty. The transform step reports every such gap (section 4,
+rule 9).
 
 #### Fossil generation: `CF − CF_R`
 
@@ -157,6 +191,8 @@ value is empty. The transform step reports every such gap.
 
 ### 2.3 World Bank: Indicators API v2
 
+<sup>[↑ Back to contents](#contents)</sup>
+
 | Item | Value |
 |---|---|
 | Request | `GET https://api.worldbank.org/v2/country/all/indicator/{code}?format=json&date=1990:{last}&per_page=1000&page={n}`, one series of requests per indicator, following pages until `page == pages`. `{last}` is the current calendar year (UTC) at run time. |
@@ -166,13 +202,19 @@ value is empty. The transform step reports every such gap.
 | Licence | CC BY 4.0, unless an indicator's metadata says otherwise |
 | Attribution | "The World Bank: World Development Indicators" |
 
-## 3. Output: data dictionary
+## 3. Output data specification
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 CSV: UTF-8, comma-separated, header row, `.` as the decimal separator,
 empty field for a missing value, sorted by `country_iso3` then `year`.
-24 columns.
+24 columns. Each value column is rounded to the decimals given below
+(pandas `DataFrame.round`, so an exact half goes to the even digit);
+a column with 0 decimals is written as an integer.
 
 ### 3.1 Keys
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 | # | Column | Type | Description |
 |---|---|---|---|
@@ -180,51 +222,61 @@ empty field for a missing value, sorted by `country_iso3` then `year`.
 | 2 | `country_name` | string | English short name (country table, not a source) |
 | 3 | `year` | integer | Calendar year |
 
-### 3.2 Electricity generation (OWID, based on Ember)
+### 3.2 OWID
 
-| # | Column | Type | Unit | OWID column |
-|---|---|---|---|---|
-| 4 | `electricity_generation_twh` | float | TWh | `electricity_generation` |
-| 5 | `renewables_electricity_twh` | float | TWh | `renewables_electricity` |
-| 6 | `fossil_electricity_twh` | float | TWh | `fossil_electricity` (coal + gas + oil) |
-| 7 | `nuclear_electricity_twh` | float | TWh | `nuclear_electricity` |
-| 8 | `wind_electricity_twh` | float | TWh | `wind_electricity` |
-| 9 | `solar_electricity_twh` | float | TWh | `solar_electricity` |
-| 10 | `hydro_electricity_twh` | float | TWh | `hydro_electricity` |
-| 11 | `renewables_share_elec_pct` | float | % of generation | `renewables_share_elec` |
-| 12 | `fossil_share_elec_pct` | float | % of generation | `fossil_share_elec` |
-| 13 | `carbon_intensity_elec_gco2e_per_kwh` | float | gCO₂e/kWh | `carbon_intensity_elec` |
+<sup>[↑ Back to contents](#contents)</sup>
+
+| # | Column | Type | Unit | Decimals | OWID column |
+|---|---|---|---|---|---|
+| 4 | `electricity_generation_twh` | float | TWh | 3 | `electricity_generation` |
+| 5 | `renewables_electricity_twh` | float | TWh | 3 | `renewables_electricity` |
+| 6 | `fossil_electricity_twh` | float | TWh | 3 | `fossil_electricity` (coal + gas + oil) |
+| 7 | `nuclear_electricity_twh` | float | TWh | 3 | `nuclear_electricity` |
+| 8 | `wind_electricity_twh` | float | TWh | 3 | `wind_electricity` |
+| 9 | `solar_electricity_twh` | float | TWh | 3 | `solar_electricity` |
+| 10 | `hydro_electricity_twh` | float | TWh | 3 | `hydro_electricity` |
+| 11 | `renewables_share_elec_pct` | float | % of generation | 3 | `renewables_share_elec` |
+| 12 | `fossil_share_elec_pct` | float | % of generation | 3 | `fossil_share_elec` |
+| 13 | `carbon_intensity_elec_gco2e_per_kwh` | float | gCO₂e/kWh | 3 | `carbon_intensity_elec` |
 
 ### 3.3 Eurostat
 
-| # | Column | Type | Unit | Source |
-|---|---|---|---|---|
-| 14 | `res_share_overall_pct` | float | % of gross final energy consumption | `nrg_ind_ren`, `REN` |
-| 15 | `res_share_electricity_pct` | float | % of gross electricity consumption | `nrg_ind_ren`, `REN_ELC` |
-| 16 | `household_price_eur_per_kwh` | float | EUR/kWh | `nrg_pc_204`, `EUR`: mean of S1 and S2 |
-| 17 | `household_price_pps_per_kwh` | float | PPS/kWh | `nrg_pc_204`, `PPS`: mean of S1 and S2 |
-| 18 | `net_generation_eurostat_twh` | float | TWh | `nrg_cb_pem`, `TOTAL`: sum of 12 months ÷ 1000 |
-| 19 | `renewables_generation_eurostat_twh` | float | TWh | `nrg_cb_pem`, `RA000`: sum of 12 months ÷ 1000 |
-| 20 | `fossil_generation_eurostat_twh` | float | TWh | `nrg_cb_pem`, `CF − CF_R`: sum of 12 months ÷ 1000 |
+<sup>[↑ Back to contents](#contents)</sup>
 
-### 3.4 Economy (World Bank)
+| # | Column | Type | Unit | Decimals | Source |
+|---|---|---|---|---|---|
+| 14 | `res_share_overall_pct` | float | % of gross final energy consumption | 3 | `nrg_ind_ren`, `REN` |
+| 15 | `res_share_electricity_pct` | float | % of gross electricity consumption | 3 | `nrg_ind_ren`, `REN_ELC` |
+| 16 | `household_price_eur_per_kwh` | float | EUR/kWh | 4 | `nrg_pc_204`, `EUR`: mean of S1 and S2 |
+| 17 | `household_price_pps_per_kwh` | float | PPS/kWh | 4 | `nrg_pc_204`, `PPS`: mean of S1 and S2 |
+| 18 | `net_generation_eurostat_twh` | float | TWh | 3 | `nrg_cb_pem`, `TOTAL`: sum of 12 months ÷ 1000 |
+| 19 | `renewables_generation_eurostat_twh` | float | TWh | 3 | `nrg_cb_pem`, `RA000`: sum of 12 months ÷ 1000 |
+| 20 | `fossil_generation_eurostat_twh` | float | TWh | 3 | `nrg_cb_pem`, `CF − CF_R`: sum of 12 months ÷ 1000 |
 
-| # | Column | Type | Unit | Source |
-|---|---|---|---|---|
-| 21 | `gdp_per_capita_ppp_const2021_intl_usd` | float | constant 2021 international $ | `NY.GDP.MKTP.PP.KD` ÷ `SP.POP.TOTL` |
-| 22 | `population` | integer | people | `SP.POP.TOTL` |
+### 3.4 World Bank
+
+<sup>[↑ Back to contents](#contents)</sup>
+
+| # | Column | Type | Unit | Decimals | Source |
+|---|---|---|---|---|---|
+| 21 | `gdp_per_capita_ppp_const2021_intl_usd` | float | constant 2021 international $ | 2 | `NY.GDP.MKTP.PP.KD` ÷ `SP.POP.TOTL` |
+| 22 | `population` | integer | people | 0 | `SP.POP.TOTL` |
 
 ### 3.5 Derived
 
-| # | Column | Type | Unit | Formula |
-|---|---|---|---|---|
-| 23 | `electricity_generation_per_capita_mwh` | float | MWh per person | `electricity_generation_twh × 1 000 000 / population` |
-| 24 | `renewables_minus_fossil_share_pp` | float | percentage points | `renewables_share_elec_pct − fossil_share_elec_pct` |
+<sup>[↑ Back to contents](#contents)</sup>
+
+| # | Column | Type | Unit | Decimals | Formula |
+|---|---|---|---|---|---|
+| 23 | `electricity_generation_per_capita_mwh` | float | MWh per person | 3 | `electricity_generation_twh × 1 000 000 / population` |
+| 24 | `renewables_minus_fossil_share_pp` | float | percentage points | 3 | `renewables_share_elec_pct − fossil_share_elec_pct` |
 
 A computed value (columns 16–21, 23, 24) is empty when any of its inputs
 is empty.
 
 ## 4. Rules
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 1. **Grid.** The output has a row for every country × year in scope.
    Every source is left-joined onto that grid, so a missing upstream value
@@ -233,8 +285,9 @@ is empty.
    consumption bands and are not mixed in. Gaps stay empty.
 3. **Sub-annual to annual.** A year gets a value only when all its
    periods are present: both halves for prices (mean), all 12 months for
-   generation (sum). The current, incomplete year is therefore empty in
-   columns 16–20.
+   generation (sum). A year in progress has no value in columns 16–20;
+   it appears as a row only when another source already has an annual
+   value for it.
 4. **Eurostat status flags** (for example `p` = provisional, `e` =
    estimated) are not carried into the CSV. Flagged values are included
    as published.
@@ -255,8 +308,25 @@ is empty.
    Estonia, Finland and Ireland) differ more.
 7. **Population** comes only from the World Bank; OWID's population
    column is not used.
+8. **Implausible months are left out.** Before monthly generation is
+   summed, each month is checked: `TOTAL`, `RA000` and fossil
+   (`CF − CF_R`) must not be negative, and `RA000` and fossil must not
+   exceed `TOTAL`. A value that fails is left out with a WARNING naming
+   the dataset, country, month and check. Only the failing part is left
+   out: when fossil exceeds `TOTAL`, fossil is dropped and `TOTAL`
+   stays. By rule 3, the year then has no annual value for that
+   series.
+9. **Gaps are reported, not filled.** For the monthly and semi-annual
+   datasets, every year that misses periods between a series' first
+   year and its last value is logged as a WARNING, for example
+   `nrg_cb_pem: NLD CF_R 2017 lacks sub-periods [7]; year left empty`,
+   followed by the number of gaps at INFO level. A year still in
+   progress is not reported. The log only explains empty fields; the
+   output is unchanged by it.
 
 ## 5. Test fixtures
+
+<sup>[↑ Back to contents](#contents)</sup>
 
 `make fixtures` (script `scripts/record_fixtures.py`) records a time
 slice of every source into `tests/fixtures/`, using the same request
