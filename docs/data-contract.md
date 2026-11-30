@@ -11,6 +11,24 @@ that code change together.
 
 Status: **approved** (step 4, updated 2026-11-30).
 
+## Contents
+
+- [1. Scope](#1-scope)
+  - [Countries and their keys](#countries-and-their-keys)
+- [2. Sources](#2-sources)
+  - [Raw-data cache](#raw-data-cache)
+  - [2.1 Our World in Data: energy dataset](#21-our-world-in-data-energy-dataset)
+  - [2.2 Eurostat: SDMX 3.0 API](#22-eurostat-sdmx-30-api)
+  - [2.3 World Bank: Indicators API v2](#23-world-bank-indicators-api-v2)
+- [3. Output data specification](#3-output-data-specification)
+  - [3.1 Keys](#31-keys)
+  - [3.2 OWID](#32-owid)
+  - [3.3 Eurostat](#33-eurostat)
+  - [3.4 World Bank](#34-world-bank)
+  - [3.5 Derived](#35-derived)
+- [4. Rules](#4-rules)
+- [5. Test fixtures](#5-test-fixtures)
+
 ## 1. Scope
 
 | Item | Value |
@@ -170,7 +188,7 @@ rule 9).
 | Licence | CC BY 4.0, unless an indicator's metadata says otherwise |
 | Attribution | "The World Bank: World Development Indicators" |
 
-## 3. Output: data dictionary
+## 3. Output data specification
 
 CSV: UTF-8, comma-separated, header row, `.` as the decimal separator,
 empty field for a missing value, sorted by `country_iso3` then `year`.
@@ -186,7 +204,7 @@ a column with 0 decimals is written as an integer.
 | 2 | `country_name` | string | English short name (country table, not a source) |
 | 3 | `year` | integer | Calendar year |
 
-### 3.2 OWID (electricity generation, based on Ember)
+### 3.2 OWID
 
 | # | Column | Type | Unit | Decimals | OWID column |
 |---|---|---|---|---|---|
@@ -213,7 +231,7 @@ a column with 0 decimals is written as an integer.
 | 19 | `renewables_generation_eurostat_twh` | float | TWh | 3 | `nrg_cb_pem`, `RA000`: sum of 12 months ÷ 1000 |
 | 20 | `fossil_generation_eurostat_twh` | float | TWh | 3 | `nrg_cb_pem`, `CF − CF_R`: sum of 12 months ÷ 1000 |
 
-### 3.4 World Bank (economy)
+### 3.4 World Bank
 
 | # | Column | Type | Unit | Decimals | Source |
 |---|---|---|---|---|---|
