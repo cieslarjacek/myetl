@@ -10,9 +10,11 @@ __all__ = [
     "KEY_COLUMNS",
     "REQUIRED_COLUMNS",
     "RESOURCE_CODE",
+    "Column",
     "fetch_energy_csv",
 ]
 
+import enum
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
@@ -33,8 +35,20 @@ ENERGY_CSV_URL: Final[str] = (
 #: Identifies the energy CSV among cached responses (OWID's file name).
 RESOURCE_CODE: Final[str] = "owid-energy-data"
 
+
+class Column(enum.StrEnum):
+    """Columns that identify a row."""
+
+    #: Country or region name.
+    COUNTRY = "country"
+    #: Calendar year.
+    YEAR = "year"
+    #: ISO 3166-1 alpha-3 code; empty for regions.
+    ISO_CODE = "iso_code"
+
+
 #: Columns that identify a row.
-KEY_COLUMNS: Final[tuple[str, ...]] = ("country", "year", "iso_code")
+KEY_COLUMNS: Final[tuple[str, ...]] = tuple(Column)
 
 #: OWID column -> output column. Electricity values since 2000 are
 #: Ember's yearly electricity data, republished by OWID.

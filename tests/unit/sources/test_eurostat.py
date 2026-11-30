@@ -11,7 +11,9 @@ from myetl.sources.eurostat import (
     MONTHLY_GENERATION,
     REQUEST_URL_SETTINGS,
     RES_SHARE,
+    EndpointSettings,
     PeriodRange,
+    QuerySettings,
     RequestUrlSettings,
 )
 from myetl.sources.response_validation import ResponseFormatError
@@ -90,10 +92,14 @@ def test_eurostat_url_time_range(
     assert "%2B" in url or "+" not in expected
 
 
-def test_eurostat_dataset_version_is_configurable() -> None:
-    dataset = eurostat.Dataset("nrg_x", (), version="2.0")
-    url = dataset.create_request_url()
-    assert urlsplit(url).path.endswith("/NRG_X/2.0")
+def test_dataflow_version_comes_from_settings() -> None:
+    settings = RequestUrlSettings(
+        endpoint=EndpointSettings(dataflow_version="2.0")
+    )
+
+    url = RES_SHARE.create_request_url(request_settings=settings)
+
+    assert urlsplit(url).path.endswith("/NRG_IND_REN/2.0")
 
 
 # --------------------------------------------------------------------
@@ -103,9 +109,8 @@ def test_eurostat_dataset_version_is_configurable() -> None:
 
 def test_default_settings_come_from_module_constants() -> None:
     from_constants = RequestUrlSettings(
-        eurostat.API_BASE_URL,
-        eurostat.FORMAT_PARAMS,
-        eurostat.URL_SAFE_CHARACTERS,
+        EndpointSettings(eurostat.API_BASE_URL, eurostat.DATAFLOW_VERSION),
+        QuerySettings(eurostat.FORMAT_PARAMS, eurostat.URL_SAFE_CHARACTERS),
     )
 
     assert from_constants == REQUEST_URL_SETTINGS
@@ -113,8 +118,8 @@ def test_default_settings_come_from_module_constants() -> None:
 
 def test_injected_settings_change_base_url_and_format() -> None:
     settings = RequestUrlSettings(
-        base_url="https://example.test/data",
-        format_params=(("format", "TSV"),),
+        endpoint=EndpointSettings(base_url="https://example.test/data"),
+        query=QuerySettings(format_params=(("format", "TSV"),)),
     )
 
     url = RES_SHARE.create_request_url(request_settings=settings)
@@ -127,7 +132,7 @@ def test_injected_settings_change_base_url_and_format() -> None:
 def test_request_url_settings_are_immutable() -> None:
     new_url = "https://example.test"
     with pytest.raises(dataclasses.FrozenInstanceError):
-        REQUEST_URL_SETTINGS.base_url = new_url  # type: ignore[misc]
+        REQUEST_URL_SETTINGS.endpoint.base_url = new_url  # type: ignore[misc]
 
 
 # --------------------------------------------------------------------
@@ -175,7 +180,7 @@ def test_get_value_code_accepts_another_separator() -> None:
 
 
 def test_required_columns_are_codes_including_geo() -> None:
-    assert eurostat.GEO_COLUMN in eurostat.REQUIRED_COLUMNS
+    assert eurostat.Column.GEO in eurostat.REQUIRED_COLUMNS
     assert all(": " not in code for code in eurostat.REQUIRED_COLUMNS)
 
 
@@ -310,3 +315,21 @@ def test_fetch_datasets_tags_each_response_with_its_dataset() -> None:
         "nrg_pc_204",
         "nrg_cb_pem",
     ]
+
+
+@pytest.mark.parametrize(
+    "dataset", eurostat.PIPELINE_DATASETS, ids=lambda dataset: dataset.code
+)
+def test_output_codes_are_requested_values_of_variable_column(
+    dataset: eurostat.Dataset,
+) -> None:
+    requested_values = {
+        value
+        for dimension_filter in dataset.filters
+        if dimension_filter.dimension.lower()
+        == dataset.variables.source_column
+        for value in dimension_filter.values
+    }
+
+    assert set(dataset.variables.output_columns) <= requested_values
+    assert requested_values

@@ -14,7 +14,9 @@ from myetl.sources.response_validation import (
 )
 from myetl.sources.worldbank import (
     REQUEST_URL_SETTINGS,
+    EndpointSettings,
     Page,
+    QuerySettings,
     RequestUrlSettings,
 )
 
@@ -35,7 +37,9 @@ def test_world_bank_url() -> None:
     url = worldbank.POPULATION.create_request_url(
         YEARS,
         page_number=3,
-        request_settings=RequestUrlSettings(page_size=200),
+        request_settings=RequestUrlSettings(
+            query=QuerySettings(page_size=200)
+        ),
     )
     parts = urlsplit(url)
     assert parts.scheme == "https"
@@ -82,10 +86,12 @@ def test_world_bank_url_rejects_page_below_one() -> None:
 
 def test_default_settings_come_from_module_constants() -> None:
     from_constants = RequestUrlSettings(
-        worldbank.API_BASE_URL,
-        worldbank.FORMAT_PARAMS,
-        worldbank.PAGE_SIZE,
-        worldbank.URL_SAFE_CHARACTERS,
+        EndpointSettings(worldbank.API_BASE_URL),
+        QuerySettings(
+            worldbank.FORMAT_PARAMS,
+            worldbank.PAGE_SIZE,
+            worldbank.URL_SAFE_CHARACTERS,
+        ),
     )
 
     assert from_constants == REQUEST_URL_SETTINGS
@@ -93,11 +99,13 @@ def test_default_settings_come_from_module_constants() -> None:
 
 def test_settings_reject_page_size_below_one() -> None:
     with pytest.raises(ValueError, match="page_size"):
-        RequestUrlSettings(page_size=0)
+        QuerySettings(page_size=0)
 
 
 def test_injected_settings_change_base_url() -> None:
-    settings = RequestUrlSettings(base_url="https://example.test/v2")
+    settings = RequestUrlSettings(
+        endpoint=EndpointSettings(base_url="https://example.test/v2")
+    )
 
     url = worldbank.GDP_PPP.create_request_url(
         YEARS, request_settings=settings
@@ -108,7 +116,7 @@ def test_injected_settings_change_base_url() -> None:
 
 def test_request_url_settings_are_immutable() -> None:
     with pytest.raises(dataclasses.FrozenInstanceError):
-        REQUEST_URL_SETTINGS.page_size = 1  # type: ignore[misc]
+        REQUEST_URL_SETTINGS.query.page_size = 1  # type: ignore[misc]
 
 
 # --------------------------------------------------------------------
@@ -220,7 +228,9 @@ def test_fetch_pages_of_single_page_requests_once() -> None:
 
 def test_fetch_pages_uses_injected_settings() -> None:
     paged_api = PagedApiFake(total_pages=1)
-    small_page_settings = RequestUrlSettings(page_size=200)
+    small_page_settings = RequestUrlSettings(
+        query=QuerySettings(page_size=200)
+    )
 
     worldbank.POPULATION.fetch_pages(
         paged_api.serve_page, YEARS, small_page_settings

@@ -90,7 +90,8 @@ convention = "google"
 python_version = "3.13"
 strict = true
 files = ["src", "tests", "scripts"]
-mypy_path = ["scripts", "tests/support"]
+mypy_path = ["src", "scripts", "tests/support"]
+explicit_package_bases = true
 warn_unreachable = true
 
 # --------------------------------------------------------------------------- #
