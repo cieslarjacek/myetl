@@ -257,10 +257,29 @@ class HttpFetcher:
         if response.status_code == httpx2.codes.OK:
             _logger.info("%d bytes from %s", len(response.content), url)
             return response.content
-        reason = f"HTTP {response.status_code}"
+        reason = _describe_status(response)
         if response.status_code in self._retry_policy.retry_statuses:
             raise _TransientError(reason)
         raise FetchError(url, reason)
+
+
+def _describe_status(response: httpx2.Response) -> str:
+    """Return a response's status for an error message.
+
+    Redirects are not followed, so a redirect's target is named: it is
+    often the reason, e.g. a maintenance page.
+
+    Args:
+        response: A response that is not a success.
+
+    Returns:
+        ``"HTTP 404"``, or ``"HTTP 307 to <target>"`` for a redirect
+        with a target.
+    """
+    status = f"HTTP {response.status_code}"
+    if not response.has_redirect_location:
+        return status
+    return f"{status} to {response.headers['Location']}"
 
 
 class _TransientError(Exception):
