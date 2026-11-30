@@ -156,6 +156,30 @@ def test_does_not_retry_other_statuses(status: int) -> None:
     assert recorder.waits == []
 
 
+def test_redirect_failure_names_its_target() -> None:
+    def redirect_to_maintenance(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            307, headers={"Location": "https://sorry.ec.europa.eu/"}
+        )
+
+    recorder = RequestRecorder(redirect_to_maintenance)
+
+    with pytest.raises(FetchError) as raised:
+        recorder.fetcher()(URL)
+
+    assert raised.value.reason == "HTTP 307 to https://sorry.ec.europa.eu/"
+    assert len(recorder.requests) == 1
+
+
+def test_redirect_without_target_names_only_its_status() -> None:
+    recorder = RequestRecorder(respond_in_turn(307))
+
+    with pytest.raises(FetchError) as raised:
+        recorder.fetcher()(URL)
+
+    assert raised.value.reason == "HTTP 307"
+
+
 def test_undecodable_body_fails_without_retry() -> None:
     def corrupt_gzip(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(
