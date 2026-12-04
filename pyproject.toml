@@ -8,16 +8,16 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Jacek Cieslar" }]
-requires-python = "==3.13.*"
+requires-python = "==3.14.*"
 classifiers = [
-    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Private :: Do Not Upload",
 ]
 # Runtime dependencies are added in the steps that first use them.
 dependencies = [
-    "fastapi>=0.165.0",
-    "httpx2>=2.16.2",
-    "pandas>=3.1.1",
+    "fastapi>=0.165.1",
+    "httpx2>=2.18.0",
+    "pandas>=3.1.2",
     "uvicorn>=0.55.0",
 ]
 
@@ -25,20 +25,22 @@ dependencies = [
 Repository = "https://github.com/cieslarjacek/myetl"
 
 [build-system]
-requires = ["uv_build>=0.13.10,<0.14.0"]
+requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
 
 # Oldest uv the project is locked and checked with; an older uv stops
 # with an error naming this version instead of running.
 [tool.uv]
-required-version = ">=0.13.10"
+required-version = ">=0.13.13"
+# Drop this once a fastapi release works with 1.46.
+constraint-dependencies = ["opentelemetry-api<1.46"]
 
 # PEP 735 groups; `uv sync` installs "dev" by default.
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
     "mypy>=2.4.1",
-    "pandas-stubs>=3.1.0.261029",
+    "pandas-stubs>=3.1.2.261202",
     "pycodestyle>=2.15.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -53,7 +55,7 @@ dev = [
 # --------------------------------------------------------------------------- #
 [tool.ruff]
 line-length = 79
-target-version = "py313"
+target-version = "py314"
 src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
@@ -89,7 +91,7 @@ convention = "google"
 # mypy                                                                         #
 # --------------------------------------------------------------------------- #
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 strict = true
 files = ["src", "tests", "scripts"]
 mypy_path = ["src", "scripts", "tests/support"]
