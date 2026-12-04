@@ -94,9 +94,6 @@ class Source:
     responses_fetcher: SourceFetcher
 
 
-# TODO: Think how to get rid of external dependencies and nested
-# functions. Maybe convert it into a class.
-# ----------------------------------------------------------------------
 def create_sources(current_year: int) -> tuple[Source, ...]:
     """Return the pipeline's sources in extraction order.
 
@@ -110,6 +107,9 @@ def create_sources(current_year: int) -> tuple[Source, ...]:
     """
     world_bank_years = YearRange(worldbank.FIRST_YEAR, current_year)
 
+    def fetch_owid(url_fetcher: Fetcher) -> tuple[SourceResponse, ...]:
+        return (owid.fetch_energy_csv(url_fetcher),)
+
     def fetch_eurostat(url_fetcher: Fetcher) -> tuple[SourceResponse, ...]:
         return eurostat.fetch_datasets(url_fetcher, eurostat.PIPELINE_DATASETS)
 
@@ -119,25 +119,10 @@ def create_sources(current_year: int) -> tuple[Source, ...]:
         )
 
     return (
-        Source("owid", _fetch_owid),
+        Source("owid", fetch_owid),
         Source("eurostat", fetch_eurostat),
         Source("worldbank", fetch_world_bank),
     )
-
-
-def _fetch_owid(url_fetcher: Fetcher) -> tuple[SourceResponse, ...]:
-    """Download the OWID energy CSV as a one-response source.
-
-    Args:
-        url_fetcher: A callable that downloads a URL.
-
-    Returns:
-        The energy CSV response, alone in a tuple.
-    """
-    return (owid.fetch_energy_csv(url_fetcher),)
-
-
-# ----------------------------------------------------------------------
 
 
 class Extractor:

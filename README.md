@@ -6,8 +6,8 @@ merges them into one table, and serves the pipeline through an internal
 FastAPI service that a portfolio Shiny app calls to run it and download the
 result as CSV.
 
-> **Status:** work in progress. Package skeleton and source contracts so
-> far; the pipeline itself is not implemented yet.
+> **Status:** work in progress. The pipeline runs end to end from the
+> command line and the API; Docker, CI/CD and the Shiny app follow.
 
 ## Data sources
 
@@ -24,6 +24,58 @@ values. Output scope: EU27 + Norway + Iceland, from 2000, one row per
 country and year.
 Requests, licences, attribution and the output columns are specified in
 [docs/data-contract.md](docs/data-contract.md).
+
+## Usage
+
+Requirements: [uv](https://docs.astral.sh/uv/) and GNU Make (see
+[Development](#development)). A run needs network access to the three
+sources.
+
+### Run once from the command line
+
+```bash
+make sync   # once: create .venv from uv.lock
+make run    # same as: uv run --locked python -m myetl
+```
+
+The run downloads every source, builds the output and writes
+`data/output/myetl.csv`. Progress goes to the console. Exit code 0 means
+the CSV was written; 1 means the run failed and the previous CSV, if
+any, was left as it was.
+
+| Environment variable | Default | What it sets |
+|---|---|---|
+| `MYETL_CACHE_DIR` | `data/cache` | Raw snapshots of the sources, one zip per source |
+| `MYETL_OUTPUT_DIR` | `data/output` | Directory of `myetl.csv` |
+
+`--output-dir DIR` overrides `MYETL_OUTPUT_DIR` for one run;
+`python -m myetl --help` lists the options.
+
+Snapshots younger than 24 hours are reused without downloading, so a
+second run within a day takes seconds. If a download fails, a
+snapshot up to 90 days old is used instead, with a warning. See
+[docs/data-contract.md](docs/data-contract.md) for the details.
+
+### Run as a service
+
+```bash
+make serve   # http://127.0.0.1:8000, docs at /docs
+```
+
+| Endpoint | Answer |
+|---|---|
+| `GET /health` | `{"status": "ok"}` |
+| `POST /runs` | `202` and `{"run_id", "status"}`: starts a run, or returns the run already in progress |
+| `GET /runs/{run_id}?log_offset=N` | Status (`running`, `succeeded`, `failed`), times and the log lines from line `N` on, plus `next_log_offset` |
+| `GET /output` | The latest CSV as `myetl-<date>.csv`; `404` before the first successful run |
+
+A client starts a run, then polls `GET /runs/{run_id}` about once a
+second, passing the last `next_log_offset`, until the status is no
+longer `running`. Only one run executes at a time; users who start a run
+meanwhile follow the same one. Runs and their logs are kept in memory
+(the last 20), so the server runs a single worker process. The service
+has no authentication: it is meant to be reachable only from the Shiny
+app's network.
 
 ## Development
 

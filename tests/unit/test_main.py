@@ -84,3 +84,17 @@ def test_unexpected_error_fails_with_traceback(
     (failure_record,) = caplog.records
     assert failure_record.exc_info is not None
     assert "bug while fetching" in caplog.text
+
+
+def test_help_names_both_directory_variables(
+    environment: dict[str, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as raised:
+        main(["--help"], environment, open_fetcher(RecordedFixtureFetcher()))
+
+    help_text = capsys.readouterr().out
+    assert raised.value.code == 0
+    assert (
+        "MYETL_CACHE_DIR   snapshot cache (default: data/cache)" in help_text
+    )
+    assert "MYETL_OUTPUT_DIR" in help_text
