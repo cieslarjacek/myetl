@@ -80,7 +80,7 @@ app's network.
 ## Development
 
 Requirements: [uv](https://docs.astral.sh/uv/) and GNU Make. uv installs the
-pinned Python version (3.13) if it is missing.
+pinned Python version (3.14) if it is missing.
 
 ```bash
 make sync    # create .venv from uv.lock
