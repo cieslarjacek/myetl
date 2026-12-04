@@ -107,7 +107,6 @@ DEFAULT_CACHE_POLICY: Final[CachePolicy] = CachePolicy()
 # ----------------------------------------------------------------------
 
 
-# TODO: Think about wrapping it into a class.
 def classify_age(
     fetched_at: datetime, now: datetime, policy: CachePolicy
 ) -> Freshness:
