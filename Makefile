@@ -12,6 +12,9 @@ SHELL       := /usr/bin/env bash
 
 UV_RUN := uv run --locked
 
+API_HOST := 127.0.0.1
+API_PORT := 8000
+
 # pycodestyle (the PEP 8 reference checker) does not read pyproject.toml,
 # so its options live here. Limits match [tool.ruff]: 79 for code, 72 for
 # docstrings and comments. The ignore list is pycodestyle's default with
@@ -25,7 +28,7 @@ PYCODESTYLE_ARGS := --max-line-length=79 --max-doc-length=72 \
 PY_SOURCES := src tests scripts
 
 .PHONY: help sync lock format format-check lint typecheck test coverage check \
-	run fixtures clean
+	run serve fixtures clean
 
 help: ## List available recipes
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -61,6 +64,10 @@ check: format-check lint typecheck test ## Run all quality gates (same set as CI
 
 run: ## Run the ETL once and write data/output/myetl.csv (needs network)
 	$(UV_RUN) python -m myetl
+
+serve: ## Start the API on API_HOST:API_PORT (default 127.0.0.1:8000)
+	$(UV_RUN) uvicorn --factory myetl.api.app:create_app \
+		--host "$(API_HOST)" --port "$(API_PORT)" --workers 1
 
 fixtures: ## Re-record test fixtures from the live sources (needs network)
 	$(UV_RUN) python scripts/record_fixtures.py

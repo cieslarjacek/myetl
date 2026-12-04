@@ -5,13 +5,20 @@ themselves (cached or fetched snapshots, gaps, implausible months), so
 a caller can show the whole run by listening to the ``myetl`` loggers.
 """
 
-__all__ = ["EtlSettings", "run_etl"]
+__all__ = [
+    "LOG_FORMAT",
+    "EtlJob",
+    "EtlSettings",
+    "FetcherFactory",
+    "run_etl",
+]
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Self
+from typing import Final, Self
 
 from myetl.extract import (
     Clock,
@@ -21,13 +28,19 @@ from myetl.extract import (
     create_sources,
     utc_now,
 )
-from myetl.http_client import Fetcher
+from myetl.http_client import Fetcher, HttpFetcher
 from myetl.load import (
     OUTPUT_FILE_NAME,
     get_output_directory,
     write_file_atomically,
 )
 from myetl.pipelines.output_df import format_csv, transform_snapshots
+
+#: Log line format of a run: time, level, logger and message.
+LOG_FORMAT: Final[str] = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+#: Opens a URL fetcher for one run and closes it afterwards.
+type FetcherFactory = Callable[[], AbstractContextManager[Fetcher]]
 
 _logger = logging.getLogger(__name__)
 
@@ -98,3 +111,27 @@ def run_etl(
 
     write_file_atomically(format_csv(transform_output), settings.output_path)
     _logger.info("Wrote %s", settings.output_path)
+
+
+@dataclass(frozen=True, slots=True)
+class EtlJob:
+    """One ETL run that opens its own URL fetcher.
+
+    The command line and the API both start runs this way.
+
+    Attributes:
+        settings: Where snapshots are kept and the CSV is written.
+        fetcher_factory: Opens the URL fetcher for the run.
+    """
+
+    settings: EtlSettings
+    fetcher_factory: FetcherFactory = HttpFetcher
+
+    def run(self) -> None:
+        """Open a URL fetcher and run the ETL with it.
+
+        Raises:
+            SourceUnavailableError: If a source has no usable snapshot.
+        """
+        with self.fetcher_factory() as url_fetcher:
+            run_etl(self.settings, url_fetcher)

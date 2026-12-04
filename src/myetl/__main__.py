@@ -5,24 +5,24 @@ The snapshot cache and output directories come from
 overrides the latter. Progress is logged to the console.
 """
 
-__all__ = ["LOG_FORMAT", "ExitCode", "main"]
+__all__ = ["ExitCode", "main"]
 
 import argparse
 import enum
 import logging
 import os
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import AbstractContextManager
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Final
 
-from myetl.etl import EtlSettings, run_etl
-from myetl.extract import SourceUnavailableError
-from myetl.http_client import Fetcher, HttpFetcher
-
-#: Console log format: time, level, logger and message.
-LOG_FORMAT: Final[str] = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+from myetl.etl import LOG_FORMAT, EtlJob, EtlSettings, FetcherFactory
+from myetl.extract import (
+    CACHE_DIRECTORY_VARIABLE,
+    DEFAULT_CACHE_DIRECTORY,
+    SourceUnavailableError,
+)
+from myetl.http_client import HttpFetcher
+from myetl.load import DEFAULT_OUTPUT_DIRECTORY, OUTPUT_DIRECTORY_VARIABLE
 
 #: The package logger, the parent of every ``myetl`` logger.
 _logger = logging.getLogger(__package__)
@@ -38,9 +38,7 @@ class ExitCode(enum.IntEnum):
 def main(
     argv: Sequence[str] | None = None,
     environment: Mapping[str, str] = os.environ,
-    fetcher_factory: Callable[
-        [], AbstractContextManager[Fetcher]
-    ] = HttpFetcher,
+    fetcher_factory: FetcherFactory = HttpFetcher,
 ) -> ExitCode:
     """Run the ETL once and return the exit status.
 
@@ -59,8 +57,7 @@ def main(
     settings = _parse_settings(argv, environment)
 
     try:
-        with fetcher_factory() as url_fetcher:
-            run_etl(settings, url_fetcher)
+        EtlJob(settings, fetcher_factory).run()
     except SourceUnavailableError as error:
         _logger.error("ETL run failed: %s", error)
         return ExitCode.FAILURE
@@ -84,13 +81,19 @@ def _parse_settings(
         Settings from the environment, with ``--output-dir`` applied.
     """
     parser = argparse.ArgumentParser(
-        prog="python -m myetl", description="Run the myetl ETL once."
+        prog="python -m myetl",
+        description="Run the myetl ETL once.",
+        epilog=_describe_environment(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        help="directory of the output CSV (default: 'data/output' "
-        "or environment variable MYETL_OUTPUT_DIR if set)",
+        help=(
+            f"directory of the output CSV (default: "
+            f"'{DEFAULT_OUTPUT_DIRECTORY}' or environment variable "
+            f"{OUTPUT_DIRECTORY_VARIABLE} if set)"
+        ),
     )
     arguments = parser.parse_args(argv)
     settings = EtlSettings.from_environment(environment)
@@ -99,6 +102,35 @@ def _parse_settings(
     if output_directory is None:
         return settings
     return replace(settings, output_directory=output_directory)
+
+
+def _describe_environment(
+    cache_variable: str = CACHE_DIRECTORY_VARIABLE,
+    default_cache_directory: Path = DEFAULT_CACHE_DIRECTORY,
+    output_variable: str = OUTPUT_DIRECTORY_VARIABLE,
+    default_output_directory: Path = DEFAULT_OUTPUT_DIRECTORY,
+) -> str:
+    """Return the help text on environment variables and an example.
+
+    Args:
+        cache_variable: Variable that sets the cache directory.
+        default_cache_directory: Cache directory when it is unset.
+        output_variable: Variable that sets the output directory.
+        default_output_directory: Output directory when it is unset.
+
+    Returns:
+        The text shown after the options.
+    """
+    return (
+        "environment variables:\n"
+        f"  {cache_variable:<18}snapshot cache "
+        f"(default: {default_cache_directory})\n"
+        f"  {output_variable:<18}output directory "
+        f"(default: {default_output_directory})\n"
+        "\n"
+        "example:\n"
+        "  python -m myetl --output-dir /tmp/myetl"
+    )
 
 
 def _configure_logging(log_format: str = LOG_FORMAT) -> None:
