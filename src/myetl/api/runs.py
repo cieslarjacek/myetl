@@ -13,6 +13,7 @@ __all__ = [
     "MAX_KEPT_RUNS",
     "RunRegistry",
     "RunStatus",
+    "RunStatusView",
     "RunView",
     "UnknownRunError",
 ]
@@ -68,21 +69,33 @@ class UnknownRunError(LookupError):
 
 
 @dataclass(frozen=True, slots=True)
-class RunView:
+class RunStatusView:
+    """Which run it is and where it stands, without times or log.
+
+    Attributes:
+        run_id: ID of the run.
+        status: Where the run stands.
+    """
+
+    run_id: str
+    status: RunStatus
+
+
+@dataclass(frozen=True, slots=True)
+class RunView(RunStatusView):
     """A run as it stands when asked, with part of its log.
 
     Attributes:
         run_id: ID of the run.
         status: Where the run stands.
-        started_at: When the run started.
-        finished_at: When the run finished; ``None`` while running.
+        started_at: When the run started (UTC).
+        finished_at: When the run finished (UTC); ``None`` while
+            running.
         log_lines: Log lines from the requested offset on.
         next_log_offset: Offset to ask for next: the number of log
             lines so far.
     """
 
-    run_id: str
-    status: RunStatus
     started_at: datetime
     finished_at: datetime | None
     log_lines: tuple[str, ...]

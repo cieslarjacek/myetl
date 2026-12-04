@@ -124,6 +124,14 @@ def test_start_answers_accepted_with_location(client: TestClient) -> None:
     wait_for_finish(client, run_id)
 
 
+def test_start_answers_only_run_id_and_status(client: TestClient) -> None:
+    response = client.post("/runs")
+
+    run_body = response.json()
+    assert set(run_body) == {"run_id", "status"}
+    wait_for_finish(client, run_body["run_id"])
+
+
 def test_run_succeeds_with_its_log(client: TestClient) -> None:
     run_id = client.post("/runs").json()["run_id"]
 
