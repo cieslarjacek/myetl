@@ -77,6 +77,40 @@ meanwhile follow the same one. Runs and their logs are kept in memory
 has no authentication: it is meant to be reachable only from the Shiny
 app's network.
 
+### Run in Docker
+
+Requirements: Docker with BuildKit (the default since Docker 23).
+
+```bash
+make docker-build              # build the image as myetl:dev
+make docker-run                # dev: http://127.0.0.1:8000
+make docker-promote ENV=test   # re-tag myetl:dev as myetl:test
+make docker-run ENV=test       # test: http://127.0.0.1:8001
+make docker-promote ENV=prod   # re-tag myetl:test as myetl:prod
+make docker-run ENV=prod       # prod: http://127.0.0.1:8002
+make docker-stop ENV=prod      # stop and remove one environment
+```
+
+`ENV` (`dev`, `test` or `prod`, default `dev`) selects the environment.
+Only `dev` is built; `test` and `prod` get the image of the environment
+before them, re-tagged, so each runs exactly the image tested before it.
+Each environment has its own container (`myetl-<env>`), data volume
+(`myetl-<env>-data`, mounted at `/app/data`) and host port, so all three
+can run side by side. The volume keeps the snapshots and the CSV when a
+container is replaced. The container runs as an unprivileged user (UID
+10001) and reports its health from `GET /health`.
+
+The same image runs the ETL once from the command line:
+
+```bash
+docker run --rm --volume myetl-dev-data:/app/data myetl:dev python -m myetl
+```
+
+`make test-integration` (after `make docker-build`) starts containers of
+the image and checks the service, a run and the CSV. The containers get
+the recorded fixtures as fresh snapshots, so the tests need no network;
+`make test-integration ENV=test` tests `myetl:test`.
+
 ## Development
 
 Requirements: [uv](https://docs.astral.sh/uv/) and GNU Make. uv installs the
