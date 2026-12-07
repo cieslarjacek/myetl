@@ -1,0 +1,112 @@
+# Security checks: CodeQL on the code and the workflows, known
+# vulnerabilities in the locked dependencies and in the service image.
+# Runs on every pull request into develop and once a week on develop,
+# because new vulnerabilities are published without any change here.
+name: Security
+
+on:
+  pull_request:
+    branches: [develop]
+  schedule:
+    # Mondays 04:17 UTC; the default branch (develop) is checked out.
+    - cron: "17 4 * * 1"
+
+# Jobs only read the repository unless they say otherwise.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run still going; the
+# weekly run has no pull request number and groups by branch.
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: Analyze code (${{ matrix.language }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload the findings to the Security tab
+    strategy:
+      # One language failing does not hide the other's findings.
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          # Neither Python nor workflows need a build to be analyzed.
+          build-mode: none
+
+      - name: Analyze the code
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+
+  audit:
+    name: Audit dependencies
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The uv version the Dockerfile uses.
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python and the locked dependencies
+        run: make sync
+
+      - name: Check the locked dependencies for known vulnerabilities
+        run: make audit
+
+  image:
+    name: Scan image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The weekly run has no CI image to reuse, so this job builds the
+      # image from the same Dockerfile. The layers come from the cache
+      # CI fills, so on a pull request this is mostly a cache hit.
+      - name: Build the service image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          tags: myetl:dev
+          # Load the image into the runner's Docker for the scanner.
+          load: true
+          cache-from: type=gha
+
+      - name: Scan the image for known vulnerabilities
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: myetl:dev
+          # Fail on high and critical findings that have a fixed version:
+          # those can be acted on by updating the base image or a package.
+          severity-cutoff: high
+          only-fixed: true
+          # The findings as a table in the job log.
+          output-format: table

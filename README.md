@@ -130,6 +130,18 @@ test-integration` against the image file that build produced). If the
 integration tests fail, the service containers' logs are kept as the
 run's `container-logs` artifact.
 
+The Security workflow (`.github/workflows/security.yml`) runs on every
+pull request into `develop` and every Monday on `develop`:
+
+| Job | Checks |
+|---|---|
+| **Analyze code (python)**, **Analyze code (actions)** | CodeQL on the Python code and the workflows; findings go to the repository's Security tab |
+| **Audit dependencies** | `make audit`: pip-audit on every version pinned in `uv.lock` |
+| **Scan image** | Grype on the service image; fails on high or critical vulnerabilities that have a fix |
+
+`make lint` (part of `make check`) also runs Ruff's security rules on the
+code, hadolint on the Dockerfile and zizmor on the workflows.
+
 ### Conventions
 
 | PEP | Applied as |
