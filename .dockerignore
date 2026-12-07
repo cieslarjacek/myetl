@@ -1,0 +1,8 @@
+# Allowlist: send the build only what the image needs.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src/
+**/__pycache__/

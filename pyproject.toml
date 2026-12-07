@@ -103,9 +103,19 @@ warn_unreachable = true
 minversion = "9.1"
 testpaths = ["tests"]
 pythonpath = ["scripts", "tests/support"]
-addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+# -m "not integration": integration tests need Docker and a built image;
+# `make test-integration` selects them with -m integration, which
+# overrides this one.
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+    "-m",
+    "not integration",
+]
 markers = [
-    "integration: tests that exercise several components together (recorded HTTP only, no live network)",
+    "integration: tests that start containers of the built image (make test-integration)",
 ]
 
 [tool.coverage.run]
