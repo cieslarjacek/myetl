@@ -67,9 +67,10 @@ format: ## Format code in place (ruff format + import sorting)
 format-check: ## Fail if any file would be reformatted (CI)
 	$(UV_RUN) ruff format --check .
 
-lint: ## Run the linters: ruff, then pycodestyle (PEP 8)
+lint: ## Run the linters: ruff, pycodestyle (PEP 8), hadolint (Dockerfile)
 	$(UV_RUN) ruff check .
 	$(UV_RUN) pycodestyle $(PYCODESTYLE_ARGS) $(PY_SOURCES)
+	$(UV_RUN) hadolint Dockerfile
 
 typecheck: ## Run mypy in strict mode
 	$(UV_RUN) mypy

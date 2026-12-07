@@ -123,6 +123,13 @@ make help    # list all recipes
 make fixtures  # re-record test fixtures from the live sources
 ```
 
+Every pull request into `develop` runs the CI workflow
+(`.github/workflows/ci.yml`): **Run checks** (`make check`), **Build
+image** (the Dockerfile, not pushed) and **Integration tests** (`make
+test-integration` against the image file that build produced). If the
+integration tests fail, the service containers' logs are kept as the
+run's `container-logs` artifact.
+
 ### Conventions
 
 | PEP | Applied as |
