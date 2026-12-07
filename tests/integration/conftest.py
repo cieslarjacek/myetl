@@ -3,7 +3,9 @@
 The tests start their own containers, on ports Docker picks and with
 their own data directories, so they never touch the containers of
 ``make docker-run``. INTEGRATION_IMAGE names the image to test
-(default ``myetl:dev``, built by ``make docker-build``).
+(default ``myetl:dev``, built by ``make docker-build``). When
+INTEGRATION_LOG_DIRECTORY is set, each service container's log is
+saved there before the container is removed.
 """
 
 import os
@@ -22,6 +24,7 @@ from service_containers import (
     publish_on_loopback,
     read_published_url,
     run_docker,
+    save_container_log,
     wait_for_finish,
     wait_until_healthy,
 )
@@ -30,6 +33,7 @@ from myetl.extract import utc_now
 
 IMAGE_VARIABLE = "INTEGRATION_IMAGE"
 DEFAULT_IMAGE = "myetl:dev"
+LOG_DIRECTORY_VARIABLE = "INTEGRATION_LOG_DIRECTORY"
 REQUEST_TIMEOUT_SECONDS = 30.0
 
 
@@ -37,6 +41,15 @@ REQUEST_TIMEOUT_SECONDS = 30.0
 def image() -> str:
     """The image under test."""
     return os.environ.get(IMAGE_VARIABLE, DEFAULT_IMAGE)
+
+
+@pytest.fixture(scope="session")
+def log_directory() -> Path | None:
+    """Where container logs are saved; ``None`` when none are kept."""
+    configured_directory = os.environ.get(LOG_DIRECTORY_VARIABLE, "")
+    if not configured_directory:
+        return None
+    return Path(configured_directory)
 
 
 @pytest.fixture
@@ -47,7 +60,9 @@ def data_directory(tmp_path: Path) -> Path:
 
 @pytest.fixture(scope="module")
 def service(
-    image: str, tmp_path_factory: pytest.TempPathFactory
+    image: str,
+    log_directory: Path | None,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[RunningService]:
     """A service container on a loopback port Docker picks."""
     service_data_directory = create_data_directory(
@@ -70,6 +85,8 @@ def service(
         wait_until_healthy(running_service)
         yield running_service
     finally:
+        if log_directory is not None:
+            save_container_log(container_name, log_directory)
         run_docker("rm", "--force", container_name)
 
 

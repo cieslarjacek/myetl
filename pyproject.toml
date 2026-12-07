@@ -36,6 +36,7 @@ required-version = ">=0.13.13"
 # PEP 735 groups; `uv sync` installs "dev" by default.
 [dependency-groups]
 dev = [
+    "hadolint-py>=2.15.1.3",
     "ipykernel>=7.4.0",
     "mypy>=2.4.1",
     "pandas-stubs>=3.1.2.261202",

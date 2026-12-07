@@ -38,6 +38,7 @@ SHARED_DIRECTORY_MODE = 0o777
 START_TIMEOUT_SECONDS = 60.0
 RUN_TIMEOUT_SECONDS = 120.0
 POLL_INTERVAL_SECONDS = 0.5
+LOG_SUFFIX = ".log"
 
 type RunBody = dict[str, Any]
 
@@ -72,6 +73,35 @@ def run_docker(
         )
         raise RuntimeError(message)
     return completed.stdout.strip()
+
+
+def read_container_log(
+    container_name: str, docker_executable: str = DOCKER_EXECUTABLE
+) -> str:
+    """Return a container's log: its standard output and error.
+
+    ``docker logs`` replays each stream of the container on its own;
+    uvicorn and Python logging write to standard error, so both are
+    merged here. If docker fails, its error message is the result, so a
+    failing test still shows why no log could be read.
+    """
+    completed = subprocess.run(  # noqa: S603 - fixed docker arguments
+        [docker_executable, "logs", container_name],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    return completed.stdout
+
+
+def save_container_log(
+    container_name: str, log_directory: Path, log_suffix: str = LOG_SUFFIX
+) -> None:
+    """Write a container's log to ``<log_directory>/<name>.log``."""
+    log_directory.mkdir(parents=True, exist_ok=True)
+    log_path = log_directory / f"{container_name}{log_suffix}"
+    log_path.write_text(read_container_log(container_name))
 
 
 def name_container(name_prefix: str = NAME_PREFIX) -> str:
@@ -161,7 +191,7 @@ def wait_until_healthy(
         if health_status == http.HTTPStatus.OK:
             return
         time.sleep(poll_interval_seconds)
-    container_log = run_docker("logs", service.container_name)
+    container_log = read_container_log(service.container_name)
     message = (
         f"{service.container_name} not healthy after {timeout_seconds} s; "
         f"log:\n{container_log}"
