@@ -4,7 +4,7 @@
 # from uv.lock first, and the run fails if uv.lock is out of date with
 # pyproject.toml (run `make lock` after changing dependencies).
 #
-# SAST and deploy recipes are added in later steps.
+# Deploy recipes are added in a later step.
 
 SHELL       := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
@@ -48,7 +48,7 @@ PY_SOURCES := src tests scripts
 
 .PHONY: help sync lock format format-check lint typecheck test coverage check \
 	run serve fixtures clean docker-build docker-promote docker-run \
-	docker-stop test-integration
+	docker-stop test-integration audit
 
 help: ## List available recipes
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -67,10 +67,11 @@ format: ## Format code in place (ruff format + import sorting)
 format-check: ## Fail if any file would be reformatted (CI)
 	$(UV_RUN) ruff format --check .
 
-lint: ## Run the linters: ruff, pycodestyle (PEP 8), hadolint (Dockerfile)
+lint: ## Run the linters: ruff, pycodestyle, hadolint, zizmor (workflows)
 	$(UV_RUN) ruff check .
 	$(UV_RUN) pycodestyle $(PYCODESTYLE_ARGS) $(PY_SOURCES)
 	$(UV_RUN) hadolint Dockerfile
+	$(UV_RUN) zizmor --offline --quiet .github/workflows
 
 typecheck: ## Run mypy in strict mode
 	$(UV_RUN) mypy
@@ -126,3 +127,14 @@ docker-stop: ## Stop and remove the ENV container; its data volume stays
 
 test-integration: ## Test IMAGE_NAME in Docker containers (build or promote it first)
 	INTEGRATION_IMAGE="$(IMAGE_NAME)" $(UV_RUN) pytest -m integration
+
+# pip-audit checks the exact versions pinned in uv.lock, exported with
+# their hashes, against the PyPI vulnerability data. --disable-pip: no
+# temporary venv; the pinned versions are taken as they are.
+audit: ## Check locked dependencies for known vulnerabilities (needs network)
+	requirements_file="$$(mktemp)"; \
+	trap 'rm -f "$$requirements_file"' EXIT; \
+	uv export --locked --all-groups --no-emit-project --quiet \
+		--format requirements.txt --output-file "$$requirements_file"; \
+	$(UV_RUN) pip-audit --disable-pip --require-hashes \
+		--requirement "$$requirements_file" --progress-spinner off
