@@ -26,8 +26,6 @@ __all__ = [
 import enum
 import fcntl
 import logging
-import os
-import tempfile
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -42,6 +40,7 @@ from myetl.extract.snapshot import (
     encode_snapshot,
     validate_source_name,
 )
+from myetl.load import write_file_atomically
 
 #: Callable that returns the current time (timezone-aware) like a clock.
 type Clock = Callable[[], datetime]
@@ -251,32 +250,18 @@ class SnapshotCache:
     def write(self, snapshot: Snapshot) -> None:
         """Replace the snapshot file of a source atomically.
 
-        The file is written under a temporary name in the same
-        directory, flushed to disk and then renamed over the old one.
-        The temporary file is removed if anything fails.
+        Written by :func:`myetl.load.write_file_atomically`: under a
+        temporary name in the same directory, flushed to disk, renamed
+        over the old one, with the mode
+        :data:`myetl.load.WRITTEN_FILE_MODE`.
 
         Args:
             snapshot: Snapshot to store.
         """
-        snapshot_file_content = encode_snapshot(snapshot)
         snapshot_path = self._source_path(
             snapshot.source_name, _SNAPSHOT_SUFFIX
         )
-        self.directory.mkdir(parents=True, exist_ok=True)
-        file_descriptor, temporary_name = tempfile.mkstemp(
-            dir=self.directory, prefix=f".{snapshot.source_name}."
-        )
-        temporary_path = Path(temporary_name)
-
-        try:
-            with os.fdopen(file_descriptor, "wb") as temporary_file:
-                temporary_file.write(snapshot_file_content)
-                temporary_file.flush()
-                os.fsync(temporary_file.fileno())
-            os.replace(temporary_path, snapshot_path)
-        finally:
-            # A no-op after a successful rename.
-            temporary_path.unlink(missing_ok=True)
+        write_file_atomically(encode_snapshot(snapshot), snapshot_path)
 
     def _source_path(self, source_name: str, suffix: str) -> Path:
         """Return the path of a source's snapshot or lock file.

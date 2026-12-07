@@ -5,6 +5,7 @@ cache directory.
 """
 
 import logging
+import stat
 import threading
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -24,6 +25,7 @@ from myetl.extract.cache import (
     utc_now,
 )
 from myetl.extract.snapshot import Snapshot, encode_snapshot
+from myetl.load import WRITTEN_FILE_MODE
 from myetl.sources.response_validation import SourceResponse
 
 FETCHED_AT = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
@@ -193,6 +195,15 @@ def test_write_leaves_no_temporary_file(tmp_path: Path) -> None:
     cache.write(create_snapshot())
 
     assert [path.name for path in tmp_path.iterdir()] == ["owid.zip"]
+
+
+def test_snapshot_file_is_readable_by_other_users(tmp_path: Path) -> None:
+    cache = SnapshotCache(tmp_path)
+
+    cache.write(create_snapshot())
+
+    snapshot_mode = stat.S_IMODE((tmp_path / "owid.zip").stat().st_mode)
+    assert snapshot_mode == WRITTEN_FILE_MODE
 
 
 def test_sources_are_stored_separately(tmp_path: Path) -> None:
