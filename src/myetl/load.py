@@ -8,6 +8,7 @@ __all__ = [
     "DEFAULT_OUTPUT_DIRECTORY",
     "OUTPUT_DIRECTORY_VARIABLE",
     "OUTPUT_FILE_NAME",
+    "WRITTEN_FILE_MODE",
     "get_output_directory",
     "write_file_atomically",
 ]
@@ -27,6 +28,12 @@ DEFAULT_OUTPUT_DIRECTORY: Final[Path] = Path("data/output")
 
 #: File name of the output CSV.
 OUTPUT_FILE_NAME: Final[str] = "myetl.csv"
+
+#: Permissions of a file written atomically: rw-r--r--, what ``open()``
+#: gives under the usual umask 022. ``mkstemp`` alone leaves 0600, so
+#: only the writing user could read the file: e.g. the image's user
+#: (UID 10001) but not the host user of a mounted directory.
+WRITTEN_FILE_MODE: Final[int] = 0o644
 
 
 def get_output_directory(
@@ -52,16 +59,22 @@ def get_output_directory(
     return Path(configured_directory)
 
 
-def write_file_atomically(file_content: bytes, file_path: Path) -> None:
+def write_file_atomically(
+    file_content: bytes,
+    file_path: Path,
+    file_mode: int = WRITTEN_FILE_MODE,
+) -> None:
     """Write a file under a temporary name, then rename it into place.
 
     The parent directory is created if needed. The temporary file sits
     in the same directory, so the rename replaces the old file in one
-    step; it is removed if anything fails.
+    step; it is removed if anything fails. The file gets ``file_mode``,
+    whatever mode the replaced file had.
 
     Args:
         file_content: Bytes to write.
         file_path: Final path of the file.
+        file_mode: Permission bits of the written file.
     """
     file_path.parent.mkdir(parents=True, exist_ok=True)
     file_descriptor, temporary_name = tempfile.mkstemp(
@@ -71,6 +84,7 @@ def write_file_atomically(file_content: bytes, file_path: Path) -> None:
 
     try:
         with os.fdopen(file_descriptor, "wb") as temporary_file:
+            os.fchmod(temporary_file.fileno(), file_mode)
             temporary_file.write(file_content)
             temporary_file.flush()
             os.fsync(temporary_file.fileno())

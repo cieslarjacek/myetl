@@ -1,10 +1,12 @@
 """Unit tests for ``myetl.load``."""
 
+import stat
 from pathlib import Path
 
 from myetl.load import (
     DEFAULT_OUTPUT_DIRECTORY,
     OUTPUT_DIRECTORY_VARIABLE,
+    WRITTEN_FILE_MODE,
     get_output_directory,
     write_file_atomically,
 )
@@ -47,3 +49,21 @@ def test_write_leaves_no_temporary_file(tmp_path: Path) -> None:
     write_file_atomically(b"year\n", tmp_path / "myetl.csv")
 
     assert [path.name for path in tmp_path.iterdir()] == ["myetl.csv"]
+
+
+def test_written_file_is_readable_by_other_users(tmp_path: Path) -> None:
+    file_path = tmp_path / "myetl.csv"
+
+    write_file_atomically(b"year\n", file_path)
+
+    assert stat.S_IMODE(file_path.stat().st_mode) == WRITTEN_FILE_MODE
+
+
+def test_replaced_file_gets_written_file_mode(tmp_path: Path) -> None:
+    file_path = tmp_path / "myetl.csv"
+    file_path.write_bytes(b"old\n")
+    file_path.chmod(0o600)
+
+    write_file_atomically(b"new\n", file_path)
+
+    assert stat.S_IMODE(file_path.stat().st_mode) == WRITTEN_FILE_MODE
