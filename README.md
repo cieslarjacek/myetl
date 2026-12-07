@@ -137,7 +137,13 @@ pull request into `develop` and every Monday on `develop`:
 |---|---|
 | **Analyze code (python)**, **Analyze code (actions)** | CodeQL on the Python code and the workflows; findings go to the repository's Security tab |
 | **Audit dependencies** | `make audit`: pip-audit on every version pinned in `uv.lock` |
-| **Scan image** | Grype on the service image; fails on high or critical vulnerabilities that have a fix |
+| **Scan image** | Grype on the service image: high or critical vulnerabilities that have a fix |
+
+The two vulnerability checks fail only on the Monday run. On a pull
+request they list their findings in the job log and pass, because a
+newly published vulnerability is already in `develop` and should not
+block unrelated changes; a red Monday run asks for a `fix/` pull request
+that updates the base image or the dependency.
 
 `make lint` (part of `make check`) also runs Ruff's security rules on the
 code, hadolint on the Dockerfile and zizmor on the workflows.

@@ -2,6 +2,13 @@
 # vulnerabilities in the locked dependencies and in the service image.
 # Runs on every pull request into develop and once a week on develop,
 # because new vulnerabilities are published without any change here.
+#
+# The two vulnerability checks fail only on the weekly run. A newly
+# published vulnerability in the base image or a dependency is in
+# develop already, so failing every pull request for it would block
+# unrelated work until upstream ships a fix. On pull requests they
+# report their findings in the job log and pass; a red weekly run asks
+# for a fix/ pull request that updates the image or the dependency.
 name: Security
 
 on:
@@ -74,6 +81,9 @@ jobs:
 
       - name: Check the locked dependencies for known vulnerabilities
         run: make audit
+        # pip-audit has no report-only mode; on pull requests a failing
+        # audit marks this step but leaves the job passing.
+        continue-on-error: ${{ github.event_name != 'schedule' }}
 
   image:
     name: Scan image
@@ -104,9 +114,11 @@ jobs:
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: myetl:dev
-          # Fail on high and critical findings that have a fixed version:
-          # those can be acted on by updating the base image or a package.
+          # High and critical findings that have a fixed version can be
+          # acted on by updating the base image or a package; they fail
+          # the weekly run only (see the top of this file).
           severity-cutoff: high
           only-fixed: true
+          fail-build: ${{ github.event_name == 'schedule' }}
           # The findings as a table in the job log.
           output-format: table
