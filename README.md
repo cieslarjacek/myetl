@@ -148,6 +148,24 @@ that updates the base image or the dependency.
 `make lint` (part of `make check`) also runs Ruff's security rules on the
 code, hadolint on the Dockerfile and zizmor on the workflows.
 
+The CD workflow (`.github/workflows/cd.yml`) runs after every merge into
+`develop`. It builds the image once and pushes it to the GitHub
+Container Registry as `ghcr.io/cieslarjacek/myetl:dev-<commit>`, then
+deploys that same image, never rebuilt, through three environments:
+
+| Job | Runs | Adds the tag |
+|---|---|---|
+| **Deploy to dev** | automatically | (`dev-<commit>`, pushed with the image) |
+| **Deploy to test** | after dev succeeds | `test-<commit>` |
+| **Deploy to prod** | after test succeeds and approval in the `prod` environment | `prod-<version>`, from `pyproject.toml` |
+
+Each deployment runs the integration tests against the pushed image,
+pinned by its digest, and records the image in the run summary. There
+are no servers yet: a real deploy command would go where the tests run.
+A prod tag is never moved, so each prod release needs a new version in
+`pyproject.toml`. The build also fills the layer cache that pull
+requests into `develop` reuse.
+
 ### Conventions
 
 | PEP | Applied as |

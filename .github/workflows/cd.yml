@@ -1,0 +1,113 @@
+# Delivers every merge into develop: builds the image once, pushes it to
+# the GitHub Container Registry as dev-<commit> and deploys it to dev.
+# The same image (same digest, never rebuilt) then moves on: to test
+# with the tag test-<commit>, and, after approval in the prod
+# environment, to prod with the tag prod-<version>. The build also
+# fills the layer cache that pull requests into develop read.
+name: CD
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and push image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    # Merges are published one after another, never cancelled: each
+    # commit gets its dev-<commit> image.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write # push the image
+    outputs:
+      image: ${{ steps.names.outputs.image }}
+      version: ${{ steps.names.outputs.version }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Name the image and read the project version
+        id: names
+        run: |
+          # Registry names must be lowercase; ${VAR,,} lowercases.
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "${GITHUB_OUTPUT}"
+          version="$(python3 -c 'import tomllib
+          with open("pyproject.toml", "rb") as file:
+              print(tomllib.load(file)["project"]["version"])')"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push dev-<commit>
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.names.outputs.image }}:dev-${{ github.sha }}
+          # source links the package to this repository on GitHub.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.names.outputs.version }}
+          # Written on develop, so pull requests into develop can read
+          # these layers (a pull request cannot read another one's cache).
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-dev:
+    name: Deploy to dev
+    needs: publish
+    permissions:
+      contents: read
+      packages: read # pull the image
+    uses: $/.github/workflows/deploy.yml
+    with:
+      environment: dev
+      # The digest pins the exact image pushed above.
+      image: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+
+  deploy-test:
+    name: Deploy to test
+    needs: [publish, deploy-dev]
+    permissions:
+      contents: read
+      packages: write # add the test tag
+    uses: $/.github/workflows/deploy.yml
+    with:
+      environment: test
+      image: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+      promoted-tag: ${{ needs.publish.outputs.image }}:test-${{ github.sha }}
+
+  deploy-prod:
+    name: Deploy to prod
+    needs: [publish, deploy-test]
+    permissions:
+      contents: read
+      packages: write # add the prod tag
+    # The prod environment's required reviewer approves this deployment.
+    # Waiting for approval does not hold back dev and test deployments
+    # of later merges: each environment has its own concurrency group.
+    uses: $/.github/workflows/deploy.yml
+    with:
+      environment: prod
+      image: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+      promoted-tag: ${{ needs.publish.outputs.image }}:prod-${{ needs.publish.outputs.version }}
