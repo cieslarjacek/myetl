@@ -1,6 +1,6 @@
 # One deployment: tests an image already pushed to the GitHub Container
 # Registry and, for test and prod, adds that environment's tag to the
-# same image. Called by cd.yml once per environment, so the three
+# same image; for prod it also tags the released commit in git. Called by cd.yml once per environment, so the three
 # deployments run the same steps. There are no servers yet: the tests
 # run the image on the runner where a real deploy command would go.
 name: Deploy
@@ -22,10 +22,17 @@ on:
           was pushed with the image.
         type: string
         default: ""
+      release-tag:
+        description: >-
+          Git tag to create on the deployed commit (v<version>); empty
+          except for prod.
+        type: string
+        default: ""
 
 # No permissions are declared here: the job runs with exactly what the
 # calling job in cd.yml grants (packages: read for dev, packages: write
-# where a tag is added). Declaring more here would fail the dev call.
+# where a tag is added, contents: write where a git tag is created).
+# Declaring more here would fail the calls that grant less.
 
 jobs:
   deploy:
@@ -42,6 +49,7 @@ jobs:
     env:
       IMAGE: ${{ inputs.image }}
       PROMOTED_TAG: ${{ inputs.promoted-tag }}
+      RELEASE_TAG: ${{ inputs.release-tag }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,6 +86,17 @@ jobs:
             exit 1
           fi
 
+      # Checked before anything is promoted, so a release either gets
+      # both tags or neither. --exit-code: exit status 2 when no tag
+      # matches.
+      - name: Check that the release tag is new
+        if: inputs.release-tag != ''
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null; then
+            echo "::error::git tag ${RELEASE_TAG} already exists; prod needs a new version in pyproject.toml"
+            exit 1
+          fi
+
       # The tests inspect the image before any container pulls it.
       - name: Pull the image
         run: docker pull "${IMAGE}"
@@ -104,6 +123,17 @@ jobs:
         if: inputs.promoted-tag != ''
         run: docker buildx imagetools create --tag "${PROMOTED_TAG}" "${IMAGE}"
 
+      # A lightweight tag on the commit this run deployed, created
+      # through the API because the checkout keeps no git credentials.
+      - name: Tag the released commit in git
+        if: inputs.release-tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            --field "ref=refs/tags/${RELEASE_TAG}" --field "sha=${GITHUB_SHA}" \
+            --silent
+
       - name: Record the deployment
         env:
           ENVIRONMENT: ${{ inputs.environment }}
@@ -113,5 +143,8 @@ jobs:
             echo "Image: \`${IMAGE}\`"
             if [[ -n "${PROMOTED_TAG}" ]]; then
               echo "Tag: \`${PROMOTED_TAG}\`"
+            fi
+            if [[ -n "${RELEASE_TAG}" ]]; then
+              echo "Git tag: \`${RELEASE_TAG}\` on \`${GITHUB_SHA}\`"
             fi
           } >> "${GITHUB_STEP_SUMMARY}"
