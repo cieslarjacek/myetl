@@ -2,7 +2,7 @@
 name = "myetl"
 # PEP 440 release segment:
 # DEV builds X.X.X.XXXX, TEST/PROD releases X.X.X (enforced in CI, step 8).
-version = "0.0.0.9000"
+version = "0.1.0"
 description = "ETL pipeline for EU/EEA electricity data (renewables vs fossil), served over an internal FastAPI service."
 readme = "README.md"
 license = "MIT"
