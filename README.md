@@ -124,27 +124,28 @@ make help    # list all recipes
 make fixtures  # re-record test fixtures from the live sources
 ```
 
-Every pull request into `develop` runs the CI workflow
-(`.github/workflows/ci.yml`): **Run checks** (`make check`), **Build
-image** (the Dockerfile, not pushed) and **Integration tests** (`make
-test-integration` against the image file that build produced). If the
-integration tests fail, the service containers' logs are kept as the
-run's `container-logs` artifact.
+The CI workflow (`.github/workflows/ci.yml`) runs on every pull request
+into `develop` and every Monday on `develop`, because new
+vulnerabilities are published without any change here. The first five
+jobs start together; the last two wait for the image build and use the
+image file it produced:
 
-The Security workflow (`.github/workflows/security.yml`) runs on every
-pull request into `develop` and every Monday on `develop`:
+| Job | Starts | Checks |
+|---|---|---|
+| **Run checks** | at once | `make check` |
+| **Analyze code (python)**, **Analyze code (actions)** | at once | CodeQL on the Python code and the workflows; findings go to the repository's Security tab |
+| **Audit dependencies** | at once | `make audit`: pip-audit on every version pinned in `uv.lock` |
+| **Build image** | at once | the Dockerfile builds (the image is not pushed) |
+| **Integration tests** | after Build image | `make test-integration` against the built image |
+| **Scan image** | after Build image | Grype on the built image: high or critical vulnerabilities that have a fix |
 
-| Job | Checks |
-|---|---|
-| **Analyze code (python)**, **Analyze code (actions)** | CodeQL on the Python code and the workflows; findings go to the repository's Security tab |
-| **Audit dependencies** | `make audit`: pip-audit on every version pinned in `uv.lock` |
-| **Scan image** | Grype on the service image: high or critical vulnerabilities that have a fix |
-
-The two vulnerability checks fail only on the Monday run. On a pull
-request they list their findings in the job log and pass, because a
-newly published vulnerability is already in `develop` and should not
-block unrelated changes; a red Monday run asks for a `fix/` pull request
-that updates the base image or the dependency.
+If the integration tests fail, the service containers' logs are kept as
+the run's `container-logs` artifact. The two vulnerability checks fail
+only on the Monday run. On a pull request they list their findings in
+the job log and pass, because a newly published vulnerability is
+already in `develop` and should not block unrelated changes; a red
+Monday run asks for a `fix/` pull request that updates the base image
+or the dependency.
 
 `make lint` (part of `make check`) also runs Ruff's security rules on the
 code, hadolint on the Dockerfile and zizmor on the workflows.
