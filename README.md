@@ -157,7 +157,7 @@ deploys that same image, never rebuilt, through three environments:
 |---|---|---|
 | **Deploy to dev** | automatically | (`dev-<commit>`, pushed with the image) |
 | **Deploy to test** | after dev succeeds | `test-<commit>` |
-| **Deploy to prod** | after test succeeds and approval in the `prod` environment | `prod-<version>`, from `pyproject.toml` |
+| **Deploy to prod** | after test succeeds and approval in the `prod` environment | `prod-<version>`, from `pyproject.toml`, and the git tag `v<version>` on the released commit |
 
 Each deployment runs the integration tests against the pushed image,
 pinned by its digest, and records the image in the run summary. There
@@ -165,6 +165,38 @@ are no servers yet: a real deploy command would go where the tests run.
 A prod tag is never moved, so each prod release needs a new version in
 `pyproject.toml`. The build also fills the layer cache that pull
 requests into `develop` reuse.
+
+### Branches and releases
+
+The project uses trunk-based development: `develop` is the only
+long-lived branch and the default branch, and every merge into it is
+deployed to dev and test. There is no release branch, because prod gets
+the image already tested in dev and test, not a new build.
+
+1. **One short-lived branch per change**, named by its kind:
+
+   | Prefix | For |
+   |---|---|
+   | `feature/` | new behaviour |
+   | `fix/` | a bug, an outdated dependency or base image, a security finding |
+   | `refactor/` | a change of structure with the same behaviour |
+   | `docs/` | documentation only |
+   | `release/` | a version bump for a prod release, e.g. `release/0.1.0` |
+
+2. **Into `develop` only through a pull request.** A ruleset protects
+   `develop`: no direct pushes, force pushes or deletion; all CI and
+   Security checks must pass; pull requests are squash-merged, so each
+   change is one commit on `develop`. Only collaborators can open pull
+   requests. The merged branch is deleted automatically.
+3. **A release is a version bump.** A `release/<version>` branch sets
+   the new version in `pyproject.toml`. After its merge, CD deploys it
+   to dev and test, and **Deploy to prod** waits for approval in the
+   `prod` environment. Approving it adds the image tag `prod-<version>`
+   and the git tag `v<version>` on that commit; the job checks both
+   tags first and stops, without promoting anything, if either exists.
+4. **Every other merge also reaches the prod approval.** Reject it
+   (Review deployments, then Reject): only a new version can be
+   released, so approving it would stop at the tag check anyway.
 
 ### Conventions
 

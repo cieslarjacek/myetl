@@ -2,7 +2,8 @@
 # the GitHub Container Registry as dev-<commit> and deploys it to dev.
 # The same image (same digest, never rebuilt) then moves on: to test
 # with the tag test-<commit>, and, after approval in the prod
-# environment, to prod with the tag prod-<version>. The build also
+# environment, to prod with the tag prod-<version> and the git tag
+# v<version> on the released commit. The build also
 # fills the layer cache that pull requests into develop read.
 name: CD
 
@@ -101,7 +102,7 @@ jobs:
     name: Deploy to prod
     needs: [publish, deploy-test]
     permissions:
-      contents: read
+      contents: write # create the git tag v<version>
       packages: write # add the prod tag
     # The prod environment's required reviewer approves this deployment.
     # Waiting for approval does not hold back dev and test deployments
@@ -111,3 +112,4 @@ jobs:
       environment: prod
       image: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
       promoted-tag: ${{ needs.publish.outputs.image }}:prod-${{ needs.publish.outputs.version }}
+      release-tag: v${{ needs.publish.outputs.version }}
