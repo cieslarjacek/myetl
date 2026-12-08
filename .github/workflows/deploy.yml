@@ -1,0 +1,117 @@
+# One deployment: tests an image already pushed to the GitHub Container
+# Registry and, for test and prod, adds that environment's tag to the
+# same image. Called by cd.yml once per environment, so the three
+# deployments run the same steps. There are no servers yet: the tests
+# run the image on the runner where a real deploy command would go.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment to deploy to (dev, test or prod).
+        type: string
+        required: true
+      image:
+        description: Image to deploy, pinned by digest (name@sha256:...).
+        type: string
+        required: true
+      promoted-tag:
+        description: >-
+          Tag to add to the image (name:tag); empty for dev, whose tag
+          was pushed with the image.
+        type: string
+        default: ""
+
+# No permissions are declared here: the job runs with exactly what the
+# calling job in cd.yml grants (packages: read for dev, packages: write
+# where a tag is added). Declaring more here would fail the dev call.
+
+jobs:
+  deploy:
+    name: Test and promote image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # Holds the deployment history and, for prod, the required reviewer.
+    environment: ${{ inputs.environment }}
+    # One deployment per environment at a time; a running one is never
+    # cancelled.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      IMAGE: ${{ inputs.image }}
+      PROMOTED_TAG: ${{ inputs.promoted-tag }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The uv version the Dockerfile uses.
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python and the locked dependencies
+        run: make sync
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A released tag is never moved: prod needs a new version in
+      # pyproject.toml for each release.
+      - name: Check that the environment's tag is new
+        if: inputs.promoted-tag != ''
+        run: |
+          if docker buildx imagetools inspect "${PROMOTED_TAG}" >/dev/null 2>&1; then
+            echo "::error::${PROMOTED_TAG} already exists; prod needs a new version in pyproject.toml"
+            exit 1
+          fi
+
+      # The tests inspect the image before any container pulls it.
+      - name: Pull the image
+        run: docker pull "${IMAGE}"
+
+      # Placeholder: a real deployment would start IMAGE on the
+      # environment's server here. The integration tests run it on the
+      # runner instead.
+      - name: Test the image
+        run: make test-integration IMAGE_NAME="${IMAGE}"
+        env:
+          INTEGRATION_LOG_DIRECTORY: ${{ runner.temp }}/container-logs
+
+      - name: Keep the container logs of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-logs-${{ inputs.environment }}
+          path: ${{ runner.temp }}/container-logs
+          if-no-files-found: ignore
+
+      # Adds a tag to the tested image without a rebuild: both tags name
+      # the same digest.
+      - name: Add the environment's tag to the image
+        if: inputs.promoted-tag != ''
+        run: docker buildx imagetools create --tag "${PROMOTED_TAG}" "${IMAGE}"
+
+      - name: Record the deployment
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          {
+            echo "### Deployed to ${ENVIRONMENT}"
+            echo "Image: \`${IMAGE}\`"
+            if [[ -n "${PROMOTED_TAG}" ]]; then
+              echo "Tag: \`${PROMOTED_TAG}\`"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
