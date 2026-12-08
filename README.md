@@ -6,8 +6,9 @@ merges them into one table, and serves the pipeline through an internal
 FastAPI service that a portfolio Shiny app calls to run it and download the
 result as CSV.
 
-> **Status:** work in progress. The pipeline runs end to end from the
-> command line and the API; Docker, CI/CD and the Shiny app follow.
+> **Status:** 0.1.0. The pipeline runs from the command line, the API
+> and the Docker image, with CI, security checks and CD to dev, test and
+> prod; the Shiny app follows.
 
 ## Data sources
 

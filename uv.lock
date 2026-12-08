@@ -691,7 +691,7 @@ wheels = [
 
 [[package]]
 name = "myetl"
-version = "0.0.0.9000"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
