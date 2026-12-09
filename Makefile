@@ -48,7 +48,7 @@ PY_SOURCES := src tests scripts
 
 .PHONY: help sync lock format format-check lint typecheck test coverage check \
 	run serve fixtures clean docker-build docker-promote docker-run \
-	docker-stop test-integration audit
+	docker-stop test-integration audit start-release
 
 help: ## List available recipes
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -67,11 +67,12 @@ format: ## Format code in place (ruff format + import sorting)
 format-check: ## Fail if any file would be reformatted (CI)
 	$(UV_RUN) ruff format --check .
 
-lint: ## Run the linters: ruff, pycodestyle, hadolint, zizmor (workflows)
+lint: ## Run the linters: ruff, pycodestyle, hadolint, zizmor, shellcheck
 	$(UV_RUN) ruff check .
 	$(UV_RUN) pycodestyle $(PYCODESTYLE_ARGS) $(PY_SOURCES)
 	$(UV_RUN) hadolint Dockerfile
 	$(UV_RUN) zizmor --offline --quiet .github/workflows
+	$(UV_RUN) shellcheck scripts/*.sh
 
 typecheck: ## Run mypy in strict mode
 	$(UV_RUN) mypy
@@ -138,3 +139,6 @@ audit: ## Check locked dependencies for known vulnerabilities (needs network)
 		--format requirements.txt --output-file "$$requirements_file"; \
 	$(UV_RUN) pip-audit --disable-pip --require-hashes \
 		--requirement "$$requirements_file" --progress-spinner off
+
+start-release: ## Start a release: make start-release VERSION=x.x.x
+	scripts/start_release.sh "$(VERSION)"
