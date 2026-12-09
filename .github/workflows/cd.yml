@@ -1,9 +1,9 @@
 # Delivers every merge into develop: builds the image once, pushes it to
-# the GitHub Container Registry as dev-<commit> and deploys it to dev.
-# The same image (same digest, never rebuilt) then moves on: to test
-# with the tag test-<commit>, and, after approval in the prod
-# environment, to prod with the tag prod-<version> and the git tag
-# v<version> on the released commit. The build also
+# the GitHub Container Registry as dev-<commit> and deploys it to dev,
+# which also starts it on the server. The same image (same digest, never
+# rebuilt) then moves on: to test with the tag test-<commit>, and, after
+# approval in the prod environment, to prod with the tag prod-<version>
+# and the git tag v<version> on the released commit. The build also
 # fills the layer cache that pull requests into develop read.
 name: CD
 
@@ -85,6 +85,8 @@ jobs:
       environment: dev
       # The digest pins the exact image pushed above.
       image: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+      # Only dev has a server yet (myserver, opt/myetl/dev).
+      deploy-to-server: true
 
   deploy-test:
     name: Deploy to test
