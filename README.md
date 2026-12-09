@@ -6,9 +6,9 @@ merges them into one table, and serves the pipeline through an internal
 FastAPI service that a portfolio Shiny app calls to run it and download the
 result as CSV.
 
-> **Status:** 0.1.0. The pipeline runs from the command line, the API
-> and the Docker image, with CI, security checks and CD to dev, test and
-> prod; the Shiny app follows.
+> **Status:** the pipeline runs from the command line, the API and the
+> Docker image, with CI, security checks and CD to dev, test and prod;
+> the Shiny app follows.
 
 ## Data sources
 
@@ -190,8 +190,10 @@ the image already tested in dev and test, not a new build.
    Security checks must pass; pull requests are squash-merged, so each
    change is one commit on `develop`. Only collaborators can open pull
    requests. The merged branch is deleted automatically.
-3. **A release is a version bump.** A `release/<version>` branch sets
-   the new version in `pyproject.toml`. After its merge, CD deploys it
+3. **A release is a version bump.** On an up-to-date `develop`,
+   `make start-release VERSION=<version>` creates the branch
+   `release/<version>` and sets the new version in `pyproject.toml` and
+   `uv.lock`; you commit and push it. After its merge, CD deploys it
    to dev and test, and **Deploy to prod** waits for approval in the
    `prod` environment. Approving it adds the image tag `prod-<version>`
    and the git tag `v<version>` on that commit; the job checks both
