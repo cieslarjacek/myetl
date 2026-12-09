@@ -87,6 +87,10 @@ jobs:
       image: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
       # Only dev has a server yet (myserver, opt/myetl/dev).
       deploy-to-server: true
+    secrets:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_USER: ${{ secrets.SERVER_USER }}
+      SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
 
   deploy-test:
     name: Deploy to test
@@ -106,9 +110,6 @@ jobs:
     permissions:
       contents: write # create the git tag v<version>
       packages: write # add the prod tag
-    # The prod environment's required reviewer approves this deployment.
-    # Waiting for approval does not hold back dev and test deployments
-    # of later merges: each environment has its own concurrency group.
     uses: $/.github/workflows/deploy.yml
     with:
       environment: prod
