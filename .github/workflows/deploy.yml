@@ -39,13 +39,23 @@ on:
           SERVER_SSH_KEY and the repository variable SERVER_SSH_HOST_KEY.
         type: boolean
         default: false
+    secrets:
+      SERVER_HOST:
+        description: The server's address.
+        required: false
+      SERVER_USER:
+        description: The SSH login user.
+        required: false
+      SERVER_SSH_KEY:
+        description: The private half of the deploy key.
+        required: false
 
 # No permissions are declared here: the job runs with exactly what the
 # calling job in cd.yml grants (packages: read for dev, packages: write
 # where a tag is added, contents: write where a git tag is created).
 # Declaring more here would fail the calls that grant less. The server
 # secrets need no permission: they are secrets of the environment the
-# job runs in, so only jobs in that environment can read them.
+# job runs in, so only jobs in that environment get their values.
 
 jobs:
   deploy:
