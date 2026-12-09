@@ -157,13 +157,29 @@ deploys that same image, never rebuilt, through three environments:
 
 | Job | Runs | Adds the tag |
 |---|---|---|
-| **Deploy to dev** | automatically | (`dev-<commit>`, pushed with the image) |
+| **Deploy to dev** | automatically; also starts the image on the server | (`dev-<commit>`, pushed with the image) |
 | **Deploy to test** | after dev succeeds | `test-<commit>` |
 | **Deploy to prod** | after test succeeds and approval in the `prod` environment | `prod-<version>`, from `pyproject.toml`, and the git tag `v<version>` on the released commit |
 
 Each deployment runs the integration tests against the pushed image,
-pinned by its digest, and records the image in the run summary. There
-are no servers yet: a real deploy command would go where the tests run.
+pinned by its digest, and records the image in the run summary.
+**Deploy to dev** then starts that image on the server, over SSH: its
+own key may only run a forced command there, which accepts exactly
+`deploy dev sha256:<digest>`, records the digest and fails unless the
+new container becomes healthy. The service listens on the server's
+loopback only (`127.0.0.1:8000`) and on the internal Docker network
+`etlnet-dev`, where the Shiny app is to reach it as `http://myetl:8000`.
+Test and prod have no server yet. The server side (forced command,
+runner, Compose file, one-time setup) is in the private repository
+`myserver`. The SSH step needs:
+
+| Name | Kind | Holds |
+|---|---|---|
+| `SERVER_HOST` | secret of the `dev` environment | the server's address |
+| `SERVER_USER` | secret of the `dev` environment | the SSH login user |
+| `SERVER_SSH_KEY` | secret of the `dev` environment | the deploy key's private half |
+| `SERVER_SSH_HOST_KEY` | repository variable | the server's public ed25519 host key, pinned in `known_hosts` |
+
 A prod tag is never moved, so each prod release needs a new version in
 `pyproject.toml`. The build also fills the layer cache that pull
 requests into `develop` reuse.

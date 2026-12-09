@@ -1,8 +1,10 @@
 # One deployment: tests an image already pushed to the GitHub Container
-# Registry and, for test and prod, adds that environment's tag to the
-# same image; for prod it also tags the released commit in git. Called by cd.yml once per environment, so the three
-# deployments run the same steps. There are no servers yet: the tests
-# run the image on the runner where a real deploy command would go.
+# Registry, starts it on the server where the environment has one, and,
+# for test and prod, adds that environment's tag to the same image; for
+# prod it also tags the released commit in git. Called by cd.yml once
+# per environment, so the three deployments run the same steps. Only
+# dev runs on the server so far; its server side (forced command,
+# runner, Compose file) is in the private repository myserver.
 name: Deploy
 
 on:
@@ -28,17 +30,29 @@ on:
           except for prod.
         type: string
         default: ""
+      # Temporary: only dev has a server yet. Removed, and the server
+      # step run for every environment, once test and prod have one.
+      deploy-to-server:
+        description: >-
+          Start the image on the environment's server over SSH; needs
+          the environment's secrets SERVER_HOST, SERVER_USER and
+          SERVER_SSH_KEY and the repository variable SERVER_SSH_HOST_KEY.
+        type: boolean
+        default: false
 
 # No permissions are declared here: the job runs with exactly what the
 # calling job in cd.yml grants (packages: read for dev, packages: write
 # where a tag is added, contents: write where a git tag is created).
-# Declaring more here would fail the calls that grant less.
+# Declaring more here would fail the calls that grant less. The server
+# secrets need no permission: they are secrets of the environment the
+# job runs in, so only jobs in that environment can read them.
 
 jobs:
   deploy:
     name: Test and promote image
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # The integration tests plus at most 5 minutes on the server.
+    timeout-minutes: 20
     # Holds the deployment history and, for prod, the required reviewer.
     environment: ${{ inputs.environment }}
     # One deployment per environment at a time; a running one is never
@@ -101,9 +115,7 @@ jobs:
       - name: Pull the image
         run: docker pull "${IMAGE}"
 
-      # Placeholder: a real deployment would start IMAGE on the
-      # environment's server here. The integration tests run it on the
-      # runner instead.
+      # The tests run the image on the runner before any server gets it.
       - name: Test the image
         run: make test-integration IMAGE_NAME="${IMAGE}"
         env:
@@ -116,6 +128,47 @@ jobs:
           name: container-logs-${{ inputs.environment }}
           path: ${{ runner.temp }}/container-logs
           if-no-files-found: ignore
+
+      # The key may only run the forced command deploy-myetl on the
+      # server, which accepts exactly "deploy <environment> sha256:<digest>"
+      # and fails unless the new container becomes healthy. Plain
+      # OpenSSH; the host key is pinned, so a changed key fails closed.
+      - name: Deploy to the server
+        if: inputs.deploy-to-server
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          SSH_HOST: ${{ secrets.SERVER_HOST }}
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SSH_HOST_KEY: ${{ vars.SERVER_SSH_HOST_KEY }}
+          # The server's SSH port (myserver: docs/server-base-info.md, SSH).
+          SSH_PORT: "2222"
+        run: |
+          : "${SSH_KEY:?secret SERVER_SSH_KEY is not set in the ${ENVIRONMENT} environment}"
+          : "${SSH_HOST_KEY:?repository variable SERVER_SSH_HOST_KEY is not set}"
+          # IMAGE is name@sha256:<digest>; the server takes the digest.
+          digest="${IMAGE#*@}"
+          # The key and known_hosts are private to this job and removed
+          # on exit.
+          umask 077
+          ssh_directory="${RUNNER_TEMP}/ssh"
+          mkdir -p "${ssh_directory}"
+          trap 'rm -rf -- "${ssh_directory}"' EXIT
+          # OpenSSH needs a newline after the private key block.
+          printf '%s\n' "${SSH_KEY}" > "${ssh_directory}/deploy_key"
+          # A non-default port needs the [host]:port form.
+          printf '[%s]:%s %s\n' "${SSH_HOST}" "${SSH_PORT}" "${SSH_HOST_KEY}" \
+            > "${ssh_directory}/known_hosts"
+          # No -t: no terminal, so the server logs tty=none. ssh exits
+          # with the remote status, so a failed deploy fails this step.
+          timeout 5m ssh -p "${SSH_PORT}" \
+            -i "${ssh_directory}/deploy_key" -o IdentitiesOnly=yes \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="${ssh_directory}/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=30 -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=4 \
+            "${SSH_USER}@${SSH_HOST}" "deploy ${ENVIRONMENT} ${digest}"
 
       # Adds a tag to the tested image without a rebuild: both tags name
       # the same digest.
@@ -137,10 +190,14 @@ jobs:
       - name: Record the deployment
         env:
           ENVIRONMENT: ${{ inputs.environment }}
+          DEPLOYED_TO_SERVER: ${{ inputs.deploy-to-server }}
         run: |
           {
             echo "### Deployed to ${ENVIRONMENT}"
             echo "Image: \`${IMAGE}\`"
+            if [[ "${DEPLOYED_TO_SERVER}" == "true" ]]; then
+              echo "Running on the ${ENVIRONMENT} server"
+            fi
             if [[ -n "${PROMOTED_TAG}" ]]; then
               echo "Tag: \`${PROMOTED_TAG}\`"
             fi
