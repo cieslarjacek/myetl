@@ -4,28 +4,28 @@ import stat
 from pathlib import Path
 
 from myetl.load import (
-    DEFAULT_OUTPUT_DIRECTORY,
-    OUTPUT_DIRECTORY_VARIABLE,
+    DEFAULT_OUTPUT_DIR,
+    OUTPUT_DIR_VARIABLE,
     WRITTEN_FILE_MODE,
-    get_output_directory,
+    read_output_dir,
     write_file_atomically,
 )
 
 
-def test_output_directory_comes_from_environment() -> None:
-    environment = {OUTPUT_DIRECTORY_VARIABLE: "/srv/myetl/output"}
+def test_output_dir_comes_from_environment() -> None:
+    environment = {OUTPUT_DIR_VARIABLE: "/srv/myetl/output"}
 
-    assert get_output_directory(environment) == Path("/srv/myetl/output")
-
-
-def test_unset_output_directory_is_the_default() -> None:
-    assert get_output_directory({}) == DEFAULT_OUTPUT_DIRECTORY
+    assert read_output_dir(environment) == Path("/srv/myetl/output")
 
 
-def test_empty_output_directory_is_the_default() -> None:
-    environment = {OUTPUT_DIRECTORY_VARIABLE: ""}
+def test_unset_output_dir_is_the_default() -> None:
+    assert read_output_dir({}) == DEFAULT_OUTPUT_DIR
 
-    assert get_output_directory(environment) == DEFAULT_OUTPUT_DIRECTORY
+
+def test_empty_output_dir_is_the_default() -> None:
+    environment = {OUTPUT_DIR_VARIABLE: ""}
+
+    assert read_output_dir(environment) == DEFAULT_OUTPUT_DIR
 
 
 def test_write_creates_missing_directories(tmp_path: Path) -> None:

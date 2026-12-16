@@ -18,6 +18,7 @@ __all__ = [
     "REQUEST_URL_SETTINGS",
     "REQUIRED_COLUMNS",
     "RES_SHARE",
+    "SOURCE_NAME",
     "URL_SAFE_CHARACTERS",
     "Column",
     "Dataset",
@@ -48,6 +49,10 @@ from myetl.sources.response_validation import (
     read_csv_header,
     validate_columns,
 )
+
+#: The source's name: its snapshot file, its cache lock and its
+#: pipelines are keyed by it.
+SOURCE_NAME: Final[str] = "eurostat"
 
 #: SDMX 3.0 data endpoint for Eurostat dataflows.
 API_BASE_URL: Final[str] = (
@@ -241,7 +246,7 @@ class Dataset:
         Returns:
             Absolute URL for the SDMX-CSV 2.0 response.
         """
-        filters = [*self.filters, *_time_filter(period_range)]
+        filters = [*self.filters, *_create_time_filter(period_range)]
         query_params = [
             *request_settings.query.format_params,
             *(
@@ -287,7 +292,7 @@ class Dataset:
         return response
 
 
-def _time_filter(
+def _create_time_filter(
     period_range: PeriodRange | None,
 ) -> tuple[DimensionFilter, ...]:
     """Return the ``TIME_PERIOD`` filter for a range, if it has bounds.

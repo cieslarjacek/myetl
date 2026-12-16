@@ -19,21 +19,21 @@ import httpx2
 from recorded_snapshots import load_recorded_snapshot
 
 from myetl.extract import (
-    DEFAULT_CACHE_DIRECTORY,
+    DEFAULT_CACHE_DIR,
     SnapshotCache,
     create_sources,
 )
-from myetl.load import DEFAULT_OUTPUT_DIRECTORY
+from myetl.load import DEFAULT_OUTPUT_DIR
 
 DOCKER_EXECUTABLE = "docker"
 NAME_PREFIX = "myetl-it"
 # Dockerfile: EXPOSE and VOLUME. The container's working directory is
 # /app, so its relative data/... directories are inside the volume.
 CONTAINER_PORT = "8000/tcp"
-CONTAINER_DATA_DIRECTORY = "/app/data"
+CONTAINER_DATA_DIR = "/app/data"
 # Lets the image's user (UID 10001) write lock files and the CSV into a
 # directory the host user created; test data only.
-SHARED_DIRECTORY_MODE = 0o777
+SHARED_DIR_MODE = 0o777
 # Start-up takes a few seconds; the margin covers a busy CI runner.
 START_TIMEOUT_SECONDS = 60.0
 RUN_TIMEOUT_SECONDS = 120.0
@@ -96,11 +96,11 @@ def read_container_log(
 
 
 def save_container_log(
-    container_name: str, log_directory: Path, log_suffix: str = LOG_SUFFIX
+    container_name: str, log_dir: Path, log_suffix: str = LOG_SUFFIX
 ) -> None:
-    """Write a container's log to ``<log_directory>/<name>.log``."""
-    log_directory.mkdir(parents=True, exist_ok=True)
-    log_path = log_directory / f"{container_name}{log_suffix}"
+    """Write a container's log to ``<log_dir>/<name>.log``."""
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / f"{container_name}{log_suffix}"
     log_path.write_text(read_container_log(container_name))
 
 
@@ -114,10 +114,10 @@ def list_source_names(current_year: int) -> tuple[str, ...]:
     return tuple(source.name for source in create_sources(current_year))
 
 
-def create_data_directory(
-    working_directory: Path,
+def create_data_dir(
+    working_dir: Path,
     fetched_at: datetime,
-    shared_mode: int = SHARED_DIRECTORY_MODE,
+    shared_mode: int = SHARED_DIR_MODE,
 ) -> Path:
     """Create the directory mounted as the container's data volume.
 
@@ -129,30 +129,30 @@ def create_data_directory(
     Returns:
         The data directory; mount it at the container's data path.
     """
-    snapshot_cache = SnapshotCache(working_directory / DEFAULT_CACHE_DIRECTORY)
+    snapshot_cache = SnapshotCache(working_dir / DEFAULT_CACHE_DIR)
     for source_name in list_source_names(fetched_at.year):
         recorded_snapshot = load_recorded_snapshot(source_name)
         snapshot_cache.write(
             dataclasses.replace(recorded_snapshot, fetched_at=fetched_at)
         )
-    output_directory = working_directory / DEFAULT_OUTPUT_DIRECTORY
-    output_directory.mkdir(parents=True)
-    data_directory = snapshot_cache.directory.parent
-    for shared_directory in (
-        data_directory,
+    output_dir = working_dir / DEFAULT_OUTPUT_DIR
+    output_dir.mkdir(parents=True)
+    data_dir = snapshot_cache.directory.parent
+    for shared_dir in (
+        data_dir,
         snapshot_cache.directory,
-        output_directory,
+        output_dir,
     ):
-        shared_directory.chmod(shared_mode)
-    return data_directory
+        shared_dir.chmod(shared_mode)
+    return data_dir
 
 
-def mount_data_directory(
-    data_directory: Path,
-    container_data_directory: str = CONTAINER_DATA_DIRECTORY,
+def mount_data_dir(
+    data_dir: Path,
+    container_data_dir: str = CONTAINER_DATA_DIR,
 ) -> tuple[str, str]:
-    """Return the docker arguments that mount ``data_directory``."""
-    return ("--volume", f"{data_directory}:{container_data_directory}")
+    """Return the docker arguments that mount ``data_dir``."""
+    return ("--volume", f"{data_dir}:{container_data_dir}")
 
 
 def publish_on_loopback(

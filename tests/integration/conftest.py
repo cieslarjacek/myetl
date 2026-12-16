@@ -4,7 +4,7 @@ The tests start their own containers, on ports Docker picks and with
 their own data directories, so they never touch the containers of
 ``make docker-run``. INTEGRATION_IMAGE names the image to test
 (default ``myetl:dev``, built by ``make docker-build``). When
-INTEGRATION_LOG_DIRECTORY is set, each service container's log is
+INTEGRATION_LOG_DIR is set, each service container's log is
 saved there before the container is removed.
 """
 
@@ -17,9 +17,9 @@ import pytest
 from service_containers import (
     RunBody,
     RunningService,
-    create_data_directory,
+    create_data_dir,
     list_source_names,
-    mount_data_directory,
+    mount_data_dir,
     name_container,
     publish_on_loopback,
     read_published_url,
@@ -33,7 +33,7 @@ from myetl.extract import utc_now
 
 IMAGE_VARIABLE = "INTEGRATION_IMAGE"
 DEFAULT_IMAGE = "myetl:dev"
-LOG_DIRECTORY_VARIABLE = "INTEGRATION_LOG_DIRECTORY"
+LOG_DIR_VARIABLE = "INTEGRATION_LOG_DIR"
 REQUEST_TIMEOUT_SECONDS = 30.0
 
 
@@ -44,28 +44,28 @@ def image() -> str:
 
 
 @pytest.fixture(scope="session")
-def log_directory() -> Path | None:
+def log_dir() -> Path | None:
     """Where container logs are saved; ``None`` when none are kept."""
-    configured_directory = os.environ.get(LOG_DIRECTORY_VARIABLE, "")
-    if not configured_directory:
+    configured_dir = os.environ.get(LOG_DIR_VARIABLE, "")
+    if not configured_dir:
         return None
-    return Path(configured_directory)
+    return Path(configured_dir)
 
 
 @pytest.fixture
-def data_directory(tmp_path: Path) -> Path:
+def data_dir(tmp_path: Path) -> Path:
     """A data directory holding fresh snapshots of the fixtures."""
-    return create_data_directory(tmp_path, utc_now())
+    return create_data_dir(tmp_path, utc_now())
 
 
 @pytest.fixture(scope="module")
 def service(
     image: str,
-    log_directory: Path | None,
+    log_dir: Path | None,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[RunningService]:
     """A service container on a loopback port Docker picks."""
-    service_data_directory = create_data_directory(
+    service_data_dir = create_data_dir(
         tmp_path_factory.mktemp("service"), utc_now()
     )
     container_name = name_container()
@@ -75,7 +75,7 @@ def service(
         "--name",
         container_name,
         *publish_on_loopback(),
-        *mount_data_directory(service_data_directory),
+        *mount_data_dir(service_data_dir),
         image,
     )
     try:
@@ -85,8 +85,8 @@ def service(
         wait_until_healthy(running_service)
         yield running_service
     finally:
-        if log_directory is not None:
-            save_container_log(container_name, log_directory)
+        if log_dir is not None:
+            save_container_log(container_name, log_dir)
         run_docker("rm", "--force", container_name)
 
 

@@ -10,9 +10,9 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from service_containers import RunBody, mount_data_directory, run_docker
+from service_containers import RunBody, mount_data_dir, run_docker
 
-from myetl.load import DEFAULT_OUTPUT_DIRECTORY, OUTPUT_FILE_NAME
+from myetl.load import DEFAULT_OUTPUT_DIR, OUTPUT_FILE_NAME
 from myetl.pipelines.output_df import OUTPUT_COLUMNS, KeyColumn
 
 pytestmark = pytest.mark.integration
@@ -64,20 +64,18 @@ def test_image_runs_as_unprivileged_user(image: str) -> None:
     assert image_user == IMAGE_USER
 
 
-def test_command_line_run_writes_csv(image: str, data_directory: Path) -> None:
+def test_command_line_run_writes_csv(image: str, data_dir: Path) -> None:
     run_docker(
         "run",
         "--rm",
-        *mount_data_directory(data_directory),
+        *mount_data_dir(data_dir),
         image,
         "python",
         "-m",
         "myetl",
     )
 
-    output_path = (
-        data_directory.parent / DEFAULT_OUTPUT_DIRECTORY / OUTPUT_FILE_NAME
-    )
+    output_path = data_dir.parent / DEFAULT_OUTPUT_DIR / OUTPUT_FILE_NAME
     assert output_path.read_text().splitlines()[0].split(",") == (
         CONTRACT_HEADER
     )

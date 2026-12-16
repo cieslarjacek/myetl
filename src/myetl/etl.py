@@ -24,14 +24,14 @@ from myetl.extract import (
     Clock,
     Extractor,
     SnapshotCache,
-    cache_directory_from_environment,
     create_sources,
+    read_cache_dir,
     utc_now,
 )
 from myetl.http_client import Fetcher, HttpFetcher
 from myetl.load import (
     OUTPUT_FILE_NAME,
-    get_output_directory,
+    read_output_dir,
     write_file_atomically,
 )
 from myetl.pipelines.output_df import format_csv, transform_snapshots
@@ -50,13 +50,13 @@ class EtlSettings:
     """Where a run keeps snapshots and writes its output.
 
     Attributes:
-        cache_directory: Directory of the snapshot cache.
-        output_directory: Directory of the output CSV.
+        cache_dir: Directory of the snapshot cache.
+        output_dir: Directory of the output CSV.
         output_file_name: File name of the output CSV.
     """
 
-    cache_directory: Path
-    output_directory: Path
+    cache_dir: Path
+    output_dir: Path
     output_file_name: str = OUTPUT_FILE_NAME
 
     @classmethod
@@ -70,14 +70,14 @@ class EtlSettings:
             Settings with the configured or the default directories.
         """
         return cls(
-            cache_directory=cache_directory_from_environment(environment),
-            output_directory=get_output_directory(environment),
+            cache_dir=read_cache_dir(environment),
+            output_dir=read_output_dir(environment),
         )
 
     @property
     def output_path(self) -> Path:
         """Path of the output CSV."""
-        return self.output_directory / self.output_file_name
+        return self.output_dir / self.output_file_name
 
 
 def run_etl(
@@ -98,7 +98,7 @@ def run_etl(
     """
     sources = create_sources(clock().year)
     extractor = Extractor(
-        SnapshotCache(settings.cache_directory), url_fetcher, clock
+        SnapshotCache(settings.cache_dir), url_fetcher, clock
     )
 
     _logger.info("Extracting %d sources", len(sources))

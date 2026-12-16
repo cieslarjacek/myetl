@@ -5,11 +5,11 @@ readers see either the old or the new file, never a partial one.
 """
 
 __all__ = [
-    "DEFAULT_OUTPUT_DIRECTORY",
-    "OUTPUT_DIRECTORY_VARIABLE",
+    "DEFAULT_OUTPUT_DIR",
+    "OUTPUT_DIR_VARIABLE",
     "OUTPUT_FILE_NAME",
     "WRITTEN_FILE_MODE",
-    "get_output_directory",
+    "read_output_dir",
     "write_file_atomically",
 ]
 
@@ -20,11 +20,11 @@ from pathlib import Path
 from typing import Final
 
 #: Environment variable that sets the output directory.
-OUTPUT_DIRECTORY_VARIABLE: Final[str] = "MYETL_OUTPUT_DIR"
+OUTPUT_DIR_VARIABLE: Final[str] = "MYETL_OUTPUT_DIR"
 
 #: Output directory when the variable is unset, relative to the working
 #: directory (``/data/`` is ignored by git).
-DEFAULT_OUTPUT_DIRECTORY: Final[Path] = Path("data/output")
+DEFAULT_OUTPUT_DIR: Final[Path] = Path("data/output")
 
 #: File name of the output CSV.
 OUTPUT_FILE_NAME: Final[str] = "myetl.csv"
@@ -36,27 +36,27 @@ OUTPUT_FILE_NAME: Final[str] = "myetl.csv"
 WRITTEN_FILE_MODE: Final[int] = 0o644
 
 
-def get_output_directory(
+def read_output_dir(
     environment: Mapping[str, str],
-    directory_variable: str = OUTPUT_DIRECTORY_VARIABLE,
-    default_directory: Path = DEFAULT_OUTPUT_DIRECTORY,
+    directory_dir: str = OUTPUT_DIR_VARIABLE,
+    default_dir: Path = DEFAULT_OUTPUT_DIR,
 ) -> Path:
     """Return the output directory configured in ``environment``.
 
     Args:
         environment: Environment variables, e.g. ``os.environ``.
-        directory_variable: Variable that sets the directory.
-        default_directory: Directory when the variable is unset or
+        directory_dir: Variable that sets the directory.
+        default_dir: Directory when the variable is unset or
             empty.
 
     Returns:
         The configured or the default directory.
     """
-    configured_directory = environment.get(directory_variable, "")
-    if not configured_directory:
-        return default_directory
+    configured_dir = environment.get(directory_dir, "")
+    if not configured_dir:
+        return default_dir
 
-    return Path(configured_directory)
+    return Path(configured_dir)
 
 
 def write_file_atomically(

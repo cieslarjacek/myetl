@@ -10,16 +10,16 @@ pure functions here decide, :class:`SnapshotCache` reads and writes.
 """
 
 __all__ = [
-    "CACHE_DIRECTORY_VARIABLE",
-    "DEFAULT_CACHE_DIRECTORY",
+    "CACHE_DIR_VARIABLE",
+    "DEFAULT_CACHE_DIR",
     "DEFAULT_CACHE_POLICY",
     "CachePolicy",
     "Clock",
     "Freshness",
     "SnapshotCache",
-    "cache_directory_from_environment",
     "classify_age",
     "describe_age",
+    "read_cache_dir",
     "utc_now",
 ]
 
@@ -46,11 +46,11 @@ from myetl.load import write_file_atomically
 type Clock = Callable[[], datetime]
 
 #: Environment variable that overrides the cache directory.
-CACHE_DIRECTORY_VARIABLE: Final[str] = "MYETL_CACHE_DIR"
+CACHE_DIR_VARIABLE: Final[str] = "MYETL_CACHE_DIR"
 
 #: Cache directory when the variable is unset or empty, relative to the
 #: working directory (ignored by git as ``/data/``).
-DEFAULT_CACHE_DIRECTORY: Final[Path] = Path("data") / "cache"
+DEFAULT_CACHE_DIR: Final[Path] = Path("data") / "cache"
 
 _SNAPSHOT_SUFFIX: Final[str] = ".zip"
 _LOCK_SUFFIX: Final[str] = ".lock"
@@ -149,20 +149,20 @@ def describe_age(snapshot_age: timedelta) -> str:
     return f"{days} d {hours} h {minutes} min"
 
 
-def cache_directory_from_environment(environment: Mapping[str, str]) -> Path:
+def read_cache_dir(environment: Mapping[str, str]) -> Path:
     """Return the cache directory configured in ``environment``.
 
     Args:
         environment: Environment variables, e.g. ``os.environ``.
 
     Returns:
-        The value of :data:`CACHE_DIRECTORY_VARIABLE`, or
-        :data:`DEFAULT_CACHE_DIRECTORY` if it is unset or empty.
+        The value of :data:`CACHE_DIR_VARIABLE`, or
+        :data:`DEFAULT_CACHE_DIR` if it is unset or empty.
     """
-    configured_directory = environment.get(CACHE_DIRECTORY_VARIABLE, "")
-    if not configured_directory:
-        return DEFAULT_CACHE_DIRECTORY
-    return Path(configured_directory)
+    configured_dir = environment.get(CACHE_DIR_VARIABLE, "")
+    if not configured_dir:
+        return DEFAULT_CACHE_DIR
+    return Path(configured_dir)
 
 
 # ----------------------------------------------------------------------

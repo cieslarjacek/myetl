@@ -18,9 +18,9 @@ from recorded_responses import RecordedFixtureFetcher
 
 from myetl.api import create_app
 from myetl.etl import FetcherFactory
-from myetl.extract import CACHE_DIRECTORY_VARIABLE
+from myetl.extract import CACHE_DIR_VARIABLE
 from myetl.http_client import Fetcher, FetchError
-from myetl.load import OUTPUT_DIRECTORY_VARIABLE
+from myetl.load import OUTPUT_DIR_VARIABLE
 
 #: Longest wait for a run to finish before a test fails, in seconds.
 FINISH_TIMEOUT_SECONDS = 10.0
@@ -39,8 +39,8 @@ def create_client(
 ) -> TestClient:
     """Return a client of an app with its files in ``tmp_path``."""
     environment = {
-        CACHE_DIRECTORY_VARIABLE: str(tmp_path / "cache"),
-        OUTPUT_DIRECTORY_VARIABLE: str(tmp_path / "output"),
+        CACHE_DIR_VARIABLE: str(tmp_path / "cache"),
+        OUTPUT_DIR_VARIABLE: str(tmp_path / "output"),
     }
     return TestClient(create_app(environment, fetcher_factory))
 

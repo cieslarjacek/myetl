@@ -16,6 +16,7 @@ __all__ = [
     "PIPELINE_INDICATORS",
     "POPULATION",
     "REQUEST_URL_SETTINGS",
+    "SOURCE_NAME",
     "URL_SAFE_CHARACTERS",
     "EndpointSettings",
     "Indicator",
@@ -42,6 +43,10 @@ from myetl.sources.response_validation import (
     ResponseFormatError,
     SourceResponse,
 )
+
+#: The source's name: its snapshot file, its cache lock and its
+#: pipelines are keyed by it.
+SOURCE_NAME: Final[str] = "worldbank"
 
 #: Indicators API v2.
 API_BASE_URL: Final[str] = "https://api.worldbank.org/v2"

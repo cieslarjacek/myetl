@@ -251,7 +251,9 @@ def test_eurostat_columns_match_by_code_with_or_without_label() -> None:
         column_name.split(": ")[0] for column_name in EUROSTAT_HEADER
     ]
 
-    labels_found = recorder.geo_labels(eurostat_csv(["Greece"], plain_header))
+    labels_found = recorder.collect_geo_labels(
+        eurostat_csv(["Greece"], plain_header)
+    )
 
     assert labels_found == frozenset({"Greece"})
 
@@ -273,13 +275,15 @@ def test_eurostat_geo_labels_from_real_response_lines() -> None:
         b"2008,28.788,,\n"
     )
 
-    labels_found = recorder.geo_labels(csv_content)
+    labels_found = recorder.collect_geo_labels(csv_content)
 
     assert labels_found == frozenset({"Albania", "Austria"})
 
 
 def test_eurostat_geo_labels_include_aggregates() -> None:
-    labels_found = recorder.geo_labels(eurostat_csv(ALL_EUROSTAT_LABELS))
+    labels_found = recorder.collect_geo_labels(
+        eurostat_csv(ALL_EUROSTAT_LABELS)
+    )
 
     assert labels_found == frozenset(ALL_EUROSTAT_LABELS)
 

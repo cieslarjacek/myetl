@@ -11,13 +11,13 @@ from pathlib import Path
 from myetl.extract import Snapshot
 from myetl.sources.response_validation import SourceResponse
 
-FIXTURE_DIRECTORY = Path(__file__).parents[1] / "fixtures"
+FIXTURE_DIR = Path(__file__).parents[1] / "fixtures"
 MANIFEST_NAME = "manifest.json"
 
 
 def load_recorded_snapshot(
     source_name: str,
-    fixture_directory: Path = FIXTURE_DIRECTORY,
+    fixture_dir: Path = FIXTURE_DIR,
     manifest_name: str = MANIFEST_NAME,
 ) -> Snapshot:
     """Return a source's recorded responses as a snapshot.
@@ -27,12 +27,12 @@ def load_recorded_snapshot(
     one resource named after the folder
     (``worldbank/SP.POP.TOTL/page-1.json``).
     """
-    manifest = json.loads((fixture_directory / manifest_name).read_text())
+    manifest = json.loads((fixture_dir / manifest_name).read_text())
     responses = tuple(
         SourceResponse(
             _resource_code(Path(entry["path"])),
             entry["url"],
-            (fixture_directory / entry["path"]).read_bytes(),
+            (fixture_dir / entry["path"]).read_bytes(),
         )
         for entry in manifest["files"]
         if Path(entry["path"]).parts[0] == source_name

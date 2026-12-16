@@ -13,8 +13,8 @@ from :mod:`myetl.extract`.
 """
 
 __all__ = [
-    "CACHE_DIRECTORY_VARIABLE",
-    "DEFAULT_CACHE_DIRECTORY",
+    "CACHE_DIR_VARIABLE",
+    "DEFAULT_CACHE_DIR",
     "DEFAULT_CACHE_POLICY",
     "CachePolicy",
     "Clock",
@@ -27,27 +27,27 @@ __all__ = [
     "Source",
     "SourceFetcher",
     "SourceUnavailableError",
-    "cache_directory_from_environment",
     "classify_age",
     "create_sources",
     "decode_snapshot",
     "describe_age",
     "encode_snapshot",
+    "read_cache_dir",
     "utc_now",
     "validate_source_name",
 ]
 
 from myetl.extract.cache import (
-    CACHE_DIRECTORY_VARIABLE,
-    DEFAULT_CACHE_DIRECTORY,
+    CACHE_DIR_VARIABLE,
+    DEFAULT_CACHE_DIR,
     DEFAULT_CACHE_POLICY,
     CachePolicy,
     Clock,
     Freshness,
     SnapshotCache,
-    cache_directory_from_environment,
     classify_age,
     describe_age,
+    read_cache_dir,
     utc_now,
 )
 from myetl.extract.extractor import (

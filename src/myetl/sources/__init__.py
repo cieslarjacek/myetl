@@ -16,3 +16,5 @@ and aggregates) - to reflect real live situations where input data
 are not "perfect". The transform step narrows them down. The
 human-readable contract is ``docs/data-contract.md``.
 """
+
+__all__: list[str] = []

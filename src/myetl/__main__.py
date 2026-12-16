@@ -17,12 +17,12 @@ from pathlib import Path
 
 from myetl.etl import LOG_FORMAT, EtlJob, EtlSettings, FetcherFactory
 from myetl.extract import (
-    CACHE_DIRECTORY_VARIABLE,
-    DEFAULT_CACHE_DIRECTORY,
+    CACHE_DIR_VARIABLE,
+    DEFAULT_CACHE_DIR,
     SourceUnavailableError,
 )
 from myetl.http_client import HttpFetcher
-from myetl.load import DEFAULT_OUTPUT_DIRECTORY, OUTPUT_DIRECTORY_VARIABLE
+from myetl.load import DEFAULT_OUTPUT_DIR, OUTPUT_DIR_VARIABLE
 
 #: The package logger, the parent of every ``myetl`` logger.
 _logger = logging.getLogger(__package__)
@@ -91,32 +91,32 @@ def _parse_settings(
         type=Path,
         help=(
             f"directory of the output CSV (default: "
-            f"'{DEFAULT_OUTPUT_DIRECTORY}' or environment variable "
-            f"{OUTPUT_DIRECTORY_VARIABLE} if set)"
+            f"'{DEFAULT_OUTPUT_DIR}' or environment variable "
+            f"{OUTPUT_DIR_VARIABLE} if set)"
         ),
     )
     arguments = parser.parse_args(argv)
     settings = EtlSettings.from_environment(environment)
-    output_directory: Path | None = arguments.output_dir
+    output_dir: Path | None = arguments.output_dir
 
-    if output_directory is None:
+    if output_dir is None:
         return settings
-    return replace(settings, output_directory=output_directory)
+    return replace(settings, output_dir=output_dir)
 
 
 def _describe_environment(
-    cache_variable: str = CACHE_DIRECTORY_VARIABLE,
-    default_cache_directory: Path = DEFAULT_CACHE_DIRECTORY,
-    output_variable: str = OUTPUT_DIRECTORY_VARIABLE,
-    default_output_directory: Path = DEFAULT_OUTPUT_DIRECTORY,
+    cache_variable: str = CACHE_DIR_VARIABLE,
+    default_cache_dir: Path = DEFAULT_CACHE_DIR,
+    output_variable: str = OUTPUT_DIR_VARIABLE,
+    default_output_dir: Path = DEFAULT_OUTPUT_DIR,
 ) -> str:
     """Return the help text on environment variables and an example.
 
     Args:
         cache_variable: Variable that sets the cache directory.
-        default_cache_directory: Cache directory when it is unset.
+        default_cache_dir: Cache directory when it is unset.
         output_variable: Variable that sets the output directory.
-        default_output_directory: Output directory when it is unset.
+        default_output_dir: Output directory when it is unset.
 
     Returns:
         The text shown after the options.
@@ -124,9 +124,9 @@ def _describe_environment(
     return (
         "environment variables:\n"
         f"  {cache_variable:<18}snapshot cache "
-        f"(default: {default_cache_directory})\n"
+        f"(default: {default_cache_dir})\n"
         f"  {output_variable:<18}output directory "
-        f"(default: {default_output_directory})\n"
+        f"(default: {default_output_dir})\n"
         "\n"
         "example:\n"
         "  python -m myetl --output-dir /tmp/myetl"

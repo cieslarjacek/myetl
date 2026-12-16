@@ -129,7 +129,7 @@ jobs:
       - name: Test the image
         run: make test-integration IMAGE_NAME="${IMAGE}"
         env:
-          INTEGRATION_LOG_DIRECTORY: ${{ runner.temp }}/container-logs
+          INTEGRATION_LOG_DIR: ${{ runner.temp }}/container-logs
 
       - name: Keep the container logs of a failed test
         if: failure()
@@ -161,20 +161,20 @@ jobs:
           # The key and known_hosts are private to this job and removed
           # on exit.
           umask 077
-          ssh_directory="${RUNNER_TEMP}/ssh"
-          mkdir -p "${ssh_directory}"
-          trap 'rm -rf -- "${ssh_directory}"' EXIT
+          ssh_dir="${RUNNER_TEMP}/ssh"
+          mkdir -p "${ssh_dir}"
+          trap 'rm -rf -- "${ssh_dir}"' EXIT
           # OpenSSH needs a newline after the private key block.
-          printf '%s\n' "${SSH_KEY}" > "${ssh_directory}/deploy_key"
+          printf '%s\n' "${SSH_KEY}" > "${ssh_dir}/deploy_key"
           # A non-default port needs the [host]:port form.
           printf '[%s]:%s %s\n' "${SSH_HOST}" "${SSH_PORT}" "${SSH_HOST_KEY}" \
-            > "${ssh_directory}/known_hosts"
+            > "${ssh_dir}/known_hosts"
           # No -t: no terminal, so the server logs tty=none. ssh exits
           # with the remote status, so a failed deploy fails this step.
           timeout 5m ssh -p "${SSH_PORT}" \
-            -i "${ssh_directory}/deploy_key" -o IdentitiesOnly=yes \
+            -i "${ssh_dir}/deploy_key" -o IdentitiesOnly=yes \
             -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="${ssh_directory}/known_hosts" \
+            -o UserKnownHostsFile="${ssh_dir}/known_hosts" \
             -o GlobalKnownHostsFile=/dev/null \
             -o ConnectTimeout=30 -o ServerAliveInterval=15 \
             -o ServerAliveCountMax=4 \

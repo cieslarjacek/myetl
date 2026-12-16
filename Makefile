@@ -38,7 +38,7 @@ HOST_PORT := $(HOST_PORT_$(ENV))
 # Port and data directory inside the container (Dockerfile: EXPOSE,
 # VOLUME).
 CONTAINER_PORT := 8000
-CONTAINER_DATA_DIRECTORY := /app/data
+CONTAINER_DATA_DIR := /app/data
 
 # pycodestyle (the PEP 8 reference checker) does not read pyproject.toml,
 # so its options live here.
@@ -117,7 +117,7 @@ docker-promote: ## Re-tag the previous environment's image as ENV (test, prod)
 docker-run: ## Start the ENV container from IMAGE_NAME on 127.0.0.1:HOST_PORT
 	docker run --detach --name "$(CONTAINER)" \
 		--publish "127.0.0.1:$(HOST_PORT):$(CONTAINER_PORT)" \
-		--volume "$(DATA_VOLUME):$(CONTAINER_DATA_DIRECTORY)" "$(IMAGE_NAME)"
+		--volume "$(DATA_VOLUME):$(CONTAINER_DATA_DIR)" "$(IMAGE_NAME)"
 
 # `docker stop` sends SIGTERM and waits, so uvicorn finishes open requests
 # before the container is removed. A run in progress stops; the last CSV
