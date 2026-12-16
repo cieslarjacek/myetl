@@ -149,7 +149,7 @@ jobs:
           retention-days: 1
 
   integration:
-    name: Integration tests
+    name: Run integration tests
     needs: image
     runs-on: ubuntu-26.04
     timeout-minutes: 15
