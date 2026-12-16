@@ -35,7 +35,7 @@ from myetl.extract.cache import (
     describe_age,
     utc_now,
 )
-from myetl.extract.snapshot import Snapshot
+from myetl.extract.snapshot import Snapshot, SnapshotFormatError
 from myetl.http_client import Fetcher, FetchError
 from myetl.scope import YearRange
 from myetl.sources import eurostat, owid, worldbank
@@ -162,7 +162,7 @@ class Extractor:
                 cached snapshot within the stale limit.
         """
         with self._cache.lock(source.name):
-            cached_snapshot = self._cache.read(source.name)
+            cached_snapshot = self._read_cached_snapshot(source.name)
 
             if cached_snapshot is not None and self._is_fresh(cached_snapshot):
                 _logger.info(
@@ -191,6 +191,28 @@ class Extractor:
         return MappingProxyType(
             {source.name: self.extract(source) for source in sources}
         )
+
+    def _read_cached_snapshot(self, source_name: str) -> Snapshot | None:
+        """Return the cached snapshot of a source, if it can be used.
+
+        An unreadable snapshot file is logged as a warning and treated
+        as missing, so the source is fetched again and the file is
+        replaced.
+
+        Args:
+            source_name: Source to read.
+
+        Returns:
+            The snapshot, or ``None`` if there is no snapshot file or it
+            cannot be read.
+        """
+        try:
+            return self._cache.read(source_name)
+        except SnapshotFormatError as error:
+            _logger.warning(
+                "%s: ignoring cached snapshot: %s", source_name, error
+            )
+            return None
 
     def _is_fresh(self, snapshot: Snapshot) -> bool:
         """Return whether a snapshot is young enough to skip fetching.
