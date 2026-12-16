@@ -168,6 +168,48 @@ def test_damaged_cache_file_is_replaced_by_fetching(
     assert cache.read("owid") == snapshot
 
 
+def test_damaged_cache_file_is_logged_as_warning(
+    extractor: Extractor,
+    cache: SnapshotCache,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    cache.directory.mkdir(parents=True)
+    (cache.directory / "owid.zip").write_bytes(b"not a zip archive")
+
+    with caplog.at_level(logging.WARNING, logger="myetl.extract.extractor"):
+        extractor.extract(Source("owid", FakeSourceFetcher()))
+
+    [warning_record] = caplog.records
+    assert warning_record.levelno == logging.WARNING
+    assert warning_record.getMessage().startswith(
+        f"owid: ignoring cached snapshot: {cache.directory / 'owid.zip'}: "
+    )
+
+
+def test_cache_file_of_other_source_is_replaced_by_fetching(
+    extractor: Extractor, cache: SnapshotCache
+) -> None:
+    extractor.extract(Source("eurostat", FakeSourceFetcher()))
+    eurostat_file_content = (cache.directory / "eurostat.zip").read_bytes()
+    (cache.directory / "owid.zip").write_bytes(eurostat_file_content)
+    source_fetcher = FakeSourceFetcher()
+
+    snapshot = extractor.extract(Source("owid", source_fetcher))
+
+    assert source_fetcher.call_count == 1
+    assert cache.read("owid") == snapshot
+
+
+def test_failed_fetch_with_damaged_cache_file_raises(
+    extractor: Extractor, cache: SnapshotCache
+) -> None:
+    cache.directory.mkdir(parents=True)
+    (cache.directory / "owid.zip").write_bytes(b"not a zip archive")
+
+    with pytest.raises(SourceUnavailableError, match="no cached snapshot"):
+        extractor.extract(Source("owid", FakeSourceFetcher(FETCH_FAILURE)))
+
+
 def test_fresh_snapshot_is_logged_with_its_age(
     extractor: Extractor,
     clock: FakeClock,

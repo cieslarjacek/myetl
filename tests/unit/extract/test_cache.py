@@ -4,7 +4,6 @@ File-system tests use pytest's ``tmp_path``; no test touches the real
 cache directory.
 """
 
-import logging
 import stat
 import threading
 from datetime import UTC, datetime, timedelta, timezone
@@ -23,7 +22,11 @@ from myetl.extract.cache import (
     read_cache_dir,
     utc_now,
 )
-from myetl.extract.snapshot import Snapshot, encode_snapshot
+from myetl.extract.snapshot import (
+    Snapshot,
+    SnapshotFormatError,
+    encode_snapshot,
+)
 from myetl.load import DEFAULT_FILE_MODE
 from myetl.sources.response_validation import SourceResponse
 
@@ -213,33 +216,48 @@ def test_sources_are_stored_separately(tmp_path: Path) -> None:
     assert cache.read("eurostat") == eurostat_snapshot
 
 
-def test_damaged_snapshot_is_ignored_with_warning(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+def test_damaged_snapshot_raises_naming_the_file(tmp_path: Path) -> None:
+    (tmp_path / "owid.zip").write_bytes(b"not a zip archive")
+    cache = SnapshotCache(tmp_path)
+
+    with pytest.raises(SnapshotFormatError) as raised:
+        cache.read("owid")
+
+    assert str(raised.value).startswith(f"{tmp_path / 'owid.zip'}: ")
+    assert "damaged snapshot" in str(raised.value)
+
+
+def test_damaged_snapshot_error_keeps_the_decoding_error(
+    tmp_path: Path,
 ) -> None:
     (tmp_path / "owid.zip").write_bytes(b"not a zip archive")
     cache = SnapshotCache(tmp_path)
 
-    with caplog.at_level(logging.WARNING, logger="myetl.extract.cache"):
-        cached_snapshot = cache.read("owid")
+    with pytest.raises(SnapshotFormatError) as raised:
+        cache.read("owid")
 
-    assert cached_snapshot is None
-    [warning_record] = caplog.records
-    assert "damaged snapshot" in warning_record.getMessage()
-    assert "owid.zip" in warning_record.getMessage()
+    assert isinstance(raised.value.__cause__, SnapshotFormatError)
 
 
-def test_snapshot_of_other_source_is_ignored_with_warning(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_empty_snapshot_file_raises(tmp_path: Path) -> None:
+    (tmp_path / "owid.zip").write_bytes(b"")
+    cache = SnapshotCache(tmp_path)
+
+    with pytest.raises(SnapshotFormatError, match="damaged snapshot"):
+        cache.read("owid")
+
+
+def test_snapshot_of_other_source_raises(tmp_path: Path) -> None:
     eurostat_file_content = encode_snapshot(create_snapshot("eurostat"))
     (tmp_path / "owid.zip").write_bytes(eurostat_file_content)
     cache = SnapshotCache(tmp_path)
 
-    with caplog.at_level(logging.WARNING, logger="myetl.extract.cache"):
-        cached_snapshot = cache.read("owid")
+    with pytest.raises(SnapshotFormatError) as raised:
+        cache.read("owid")
 
-    assert cached_snapshot is None
-    assert "holds source 'eurostat'" in caplog.records[0].getMessage()
+    assert str(raised.value) == (
+        f"{tmp_path / 'owid.zip'}: expected source 'owid', found 'eurostat'"
+    )
 
 
 def test_read_rejects_unsafe_source_name(tmp_path: Path) -> None:

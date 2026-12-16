@@ -24,7 +24,6 @@ __all__ = [
 
 import enum
 import fcntl
-import logging
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -53,8 +52,6 @@ DEFAULT_CACHE_DIR: Final[Path] = Path("data") / "cache"
 
 _SNAPSHOT_SUFFIX: Final[str] = ".zip"
 _LOCK_SUFFIX: Final[str] = ".lock"
-
-_logger = logging.getLogger(__name__)
 
 
 def utc_now() -> datetime:
@@ -211,16 +208,15 @@ class SnapshotCache:
     def read(self, source_name: str) -> Snapshot | None:
         """Return the cached snapshot of a source, if there is one.
 
-        An unreadable snapshot file is logged as a warning and treated
-        as missing, so the source is fetched again.
-
         Args:
             source_name: Source to read.
 
         Returns:
-            The snapshot or ``None`` if there is no usable file.
+            The snapshot or ``None`` if the source has no snapshot file.
 
         Raises:
+            SnapshotFormatError: If the file is damaged or holds another
+                source; the message names the file.
             ValueError: If the source name is unsafe as a file name.
         """
         snapshot_path = self._source_path(source_name, _SNAPSHOT_SUFFIX)
@@ -232,15 +228,14 @@ class SnapshotCache:
         try:
             snapshot = decode_snapshot(snapshot_file_content)
         except SnapshotFormatError as error:
-            _logger.warning("ignoring %s: %s", snapshot_path, error)
-            return None
+            problem = f"{snapshot_path}: {error.problem}"
+            raise SnapshotFormatError(problem) from error
         if snapshot.source_name != source_name:
-            _logger.warning(
-                "ignoring %s: it holds source %r",
-                snapshot_path,
-                snapshot.source_name,
+            problem = (
+                f"{snapshot_path}: expected source {source_name!r}, "
+                f"found {snapshot.source_name!r}"
             )
-            return None
+            raise SnapshotFormatError(problem)
 
         return snapshot
 
