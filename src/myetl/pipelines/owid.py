@@ -51,7 +51,7 @@ PIPELINES: Final[tuple[SourcePipeline, ...]] = (
             ),
             PeriodParser(),
             CountryFilter(scope.ISO3_BY_ISO3),
-            YearFilter(scope.FIRST_YEAR),
+            YearFilter(scope.DEFAULT_FIRST_YEAR),
             VariablesSelector(owid.COLUMNS),
             VariableDeriver(
                 RENEWABLES_MINUS_FOSSIL_SHARE_COLUMN,

@@ -13,7 +13,7 @@ import pytest
 
 from myetl.http_client import (
     DEFAULT_RETRY_POLICY,
-    USER_AGENT,
+    DEFAULT_USER_AGENT,
     FetchError,
     HttpFetcher,
     RequestTimeouts,
@@ -52,7 +52,7 @@ class RequestRecorder:
 
         self.client = httpx2.Client(
             transport=httpx2.MockTransport(recording_handler),
-            headers={"User-Agent": USER_AGENT},
+            headers={"User-Agent": DEFAULT_USER_AGENT},
         )
 
     def fetcher(
@@ -89,11 +89,11 @@ def test_refuses_plain_http_without_requesting() -> None:
 
 def test_default_client_identifies_itself_and_has_timeouts() -> None:
     client = create_http_client(
-        RequestTimeouts(connect_seconds=5.0, read_seconds=60.0)
+        timeouts=RequestTimeouts(connect_seconds=5.0, read_seconds=60.0)
     )
 
-    assert client.headers["User-Agent"] == USER_AGENT
-    assert USER_AGENT.startswith("myetl/")
+    assert client.headers["User-Agent"] == DEFAULT_USER_AGENT
+    assert DEFAULT_USER_AGENT.startswith("myetl/")
     assert client.timeout.connect == 5.0
     assert client.timeout.read == 60.0
     assert not client.follow_redirects

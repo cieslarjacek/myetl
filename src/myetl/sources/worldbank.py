@@ -8,11 +8,12 @@ one-element array holding ``message``.
 
 __all__ = [
     "API_BASE_URL",
+    "DEFAULT_ERROR_EXCERPT_CHARACTERS",
+    "DEFAULT_PAGE_SIZE",
     "FIRST_PAGE_NUMBER",
     "FIRST_YEAR",
     "FORMAT_PARAMS",
     "GDP_PPP",
-    "PAGE_SIZE",
     "PIPELINE_INDICATORS",
     "POPULATION",
     "SOURCE_NAME",
@@ -57,7 +58,7 @@ FORMAT_PARAMS: Final[tuple[tuple[str, str], ...]] = (("format", "json"),)
 FIRST_PAGE_NUMBER: Final[int] = 1
 
 #: Rows per page requested by the pipeline.
-PAGE_SIZE: Final[int] = 1000
+DEFAULT_PAGE_SIZE: Final[int] = 1000
 
 #: Kept unescaped so the year range stays readable ("1990:2025", not
 #: "1990%3A2025").
@@ -78,7 +79,7 @@ class RecordField(enum.StrEnum):
 
 
 #: Longest part of an unexpected response quoted in an error message.
-_ERROR_EXCERPT_CHARACTERS: Final[int] = 200
+DEFAULT_ERROR_EXCERPT_CHARACTERS: Final[int] = 200
 
 #: One observation as decoded from the response.
 type JsonObject = dict[str, object]
@@ -97,7 +98,11 @@ class Page:
     rows: tuple[JsonObject, ...]
 
 
-def parse_page(response: SourceResponse) -> Page:
+def parse_page(
+    response: SourceResponse,
+    *,
+    error_excerpt_characters: int = DEFAULT_ERROR_EXCERPT_CHARACTERS,
+) -> Page:
     """Parse one response page, checking its ``[metadata, rows]`` shape.
 
     The page count is accepted as a number or as text: the API sends
@@ -105,6 +110,8 @@ def parse_page(response: SourceResponse) -> Page:
 
     Args:
         response: One page as downloaded.
+        error_excerpt_characters: Longest part of an unexpected
+            document quoted in the error message.
 
     Returns:
         The page count and the rows.
@@ -120,7 +127,7 @@ def parse_page(response: SourceResponse) -> Page:
             _has_page_types(total_pages, rows)
         ):
             return Page(int(total_pages), tuple(rows))
-    document_excerpt = repr(page_document)[:_ERROR_EXCERPT_CHARACTERS]
+    document_excerpt = repr(page_document)[:error_excerpt_characters]
     problem = (
         f"unexpected response, expected [metadata, rows]: {document_excerpt}"
     )
@@ -179,7 +186,7 @@ class Indicator:
         year_range: YearRange,
         page_number: int = FIRST_PAGE_NUMBER,
         *,
-        page_size: int = PAGE_SIZE,
+        page_size: int = DEFAULT_PAGE_SIZE,
     ) -> str:
         """Build the request URL for one page, all economies.
 
@@ -220,7 +227,7 @@ class Indicator:
         url_fetcher: Fetcher,
         year_range: YearRange,
         *,
-        page_size: int = PAGE_SIZE,
+        page_size: int = DEFAULT_PAGE_SIZE,
     ) -> tuple[SourceResponse, ...]:
         """Download every page, failing on an unexpected page.
 
@@ -267,16 +274,16 @@ PIPELINE_INDICATORS: Final[tuple[Indicator, ...]] = (GDP_PPP, POPULATION)
 
 def fetch_indicators(
     url_fetcher: Fetcher,
-    indicators: Iterable[Indicator],
     year_range: YearRange,
+    *,
+    indicators: Iterable[Indicator] = PIPELINE_INDICATORS,
 ) -> tuple[SourceResponse, ...]:
     """Download every page of each indicator.
 
     Args:
         url_fetcher: A callable that downloads a URL.
-        indicators: Indicators to download, e.g.
-            :data:`PIPELINE_INDICATORS`.
         year_range: Years to request.
+        indicators: Indicators to download.
 
     Returns:
         The page responses, indicator by indicator in the order of

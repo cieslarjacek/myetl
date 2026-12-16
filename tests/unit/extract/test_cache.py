@@ -25,7 +25,7 @@ from myetl.extract.cache import (
     utc_now,
 )
 from myetl.extract.snapshot import Snapshot, encode_snapshot
-from myetl.load import WRITTEN_FILE_MODE
+from myetl.load import DEFAULT_FILE_MODE
 from myetl.sources.response_validation import SourceResponse
 
 FETCHED_AT = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
@@ -199,7 +199,7 @@ def test_snapshot_file_is_readable_by_other_users(tmp_path: Path) -> None:
     cache.write(create_snapshot())
 
     snapshot_mode = stat.S_IMODE((tmp_path / "owid.zip").stat().st_mode)
-    assert snapshot_mode == WRITTEN_FILE_MODE
+    assert snapshot_mode == DEFAULT_FILE_MODE
 
 
 def test_sources_are_stored_separately(tmp_path: Path) -> None:

@@ -70,6 +70,7 @@ _GENERATION_VARIABLES: Final[tuple[str, ...]] = (
 
 def _build_observation_steps(
     dataset: eurostat.Dataset,
+    *,
     country_keys: Mapping[str, str] = scope.ISO3_BY_EUROSTAT_NAME,
 ) -> tuple[DfStep, ...]:
     """Return the steps from a dataset's CSV to observations in scope.
@@ -108,7 +109,7 @@ _RES_SHARE_PIPELINE: Final = SourcePipeline(
     reader=CsvReader(),
     steps=(
         *_build_observation_steps(eurostat.RES_SHARE),
-        YearFilter(scope.FIRST_YEAR),
+        YearFilter(scope.DEFAULT_FIRST_YEAR),
         VariablesSelector(eurostat.RES_SHARE.variables.output_columns),
     ),
 )
@@ -120,7 +121,7 @@ _HOUSEHOLD_PRICE_PIPELINE: Final = SourcePipeline(
         *_build_observation_steps(eurostat.HOUSEHOLD_PRICE),
         GapReporter(HALF_YEARS_PER_YEAR, eurostat.HOUSEHOLD_PRICE.code),
         YearAggregator(HALF_YEARS_PER_YEAR, Aggregation.MEAN),
-        YearFilter(scope.FIRST_YEAR),
+        YearFilter(scope.DEFAULT_FIRST_YEAR),
         VariablesSelector(eurostat.HOUSEHOLD_PRICE.variables.output_columns),
     ),
 )
@@ -155,7 +156,7 @@ _MONTHLY_GENERATION_PIPELINE: Final = SourcePipeline(
         GapReporter(MONTHS_PER_YEAR, eurostat.MONTHLY_GENERATION.code),
         YearAggregator(MONTHS_PER_YEAR, Aggregation.SUM),
         VariableScaler(_GENERATION_VARIABLES, TWH_PER_GWH),
-        YearFilter(scope.FIRST_YEAR),
+        YearFilter(scope.DEFAULT_FIRST_YEAR),
         VariablesSelector(
             MappingProxyType(
                 {

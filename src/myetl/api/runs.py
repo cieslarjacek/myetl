@@ -10,7 +10,7 @@ finished ones are forgotten.
 
 __all__ = [
     "CAPTURED_LOGGER",
-    "MAX_KEPT_RUNS",
+    "DEFAULT_MAX_KEPT_RUNS",
     "RunRegistry",
     "RunStatus",
     "RunStatusView",
@@ -27,11 +27,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
-from myetl.etl import LOG_FORMAT
+from myetl.etl import DEFAULT_LOG_FORMAT
 from myetl.extract import Clock, SourceUnavailableError, utc_now
 
 #: Runs kept in memory, finished or not.
-MAX_KEPT_RUNS: Final[int] = 20
+DEFAULT_MAX_KEPT_RUNS: Final[int] = 20
 
 #: Logger whose records, and those of its children, form a run's log.
 CAPTURED_LOGGER: Final[str] = "myetl"
@@ -151,8 +151,9 @@ class RunRegistry:
         self,
         run_job: Callable[[], None],
         clock: Clock = utc_now,
-        max_kept_runs: int = MAX_KEPT_RUNS,
-        log_format: str = LOG_FORMAT,
+        *,
+        max_kept_runs: int = DEFAULT_MAX_KEPT_RUNS,
+        log_format: str = DEFAULT_LOG_FORMAT,
     ) -> None:
         """Prepare a registry with no runs.
 

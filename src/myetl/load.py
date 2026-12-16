@@ -5,10 +5,10 @@ readers see either the old or the new file, never a partial one.
 """
 
 __all__ = [
+    "DEFAULT_FILE_MODE",
     "DEFAULT_OUTPUT_DIR",
     "OUTPUT_DIR_VARIABLE",
     "OUTPUT_FILE_NAME",
-    "WRITTEN_FILE_MODE",
     "read_output_dir",
     "write_file_atomically",
 ]
@@ -33,7 +33,7 @@ OUTPUT_FILE_NAME: Final[str] = "myetl.csv"
 #: gives under the usual umask 022. ``mkstemp`` alone leaves 0600, so
 #: only the writing user could read the file: e.g. the image's user
 #: (UID 10001) but not the host user of a mounted directory.
-WRITTEN_FILE_MODE: Final[int] = 0o644
+DEFAULT_FILE_MODE: Final[int] = 0o644
 
 
 def read_output_dir(
@@ -57,7 +57,8 @@ def read_output_dir(
 def write_file_atomically(
     file_content: bytes,
     file_path: Path,
-    file_mode: int = WRITTEN_FILE_MODE,
+    *,
+    file_mode: int = DEFAULT_FILE_MODE,
 ) -> None:
     """Write a file under a temporary name, then rename it into place.
 

@@ -358,14 +358,15 @@ PIPELINE_DATASETS: Final[tuple[Dataset, ...]] = (
 
 
 def fetch_datasets(
-    url_fetcher: Fetcher, datasets: Iterable[Dataset]
+    url_fetcher: Fetcher,
+    *,
+    datasets: Iterable[Dataset] = PIPELINE_DATASETS,
 ) -> tuple[SourceResponse, ...]:
     """Download each dataset over its full time range.
 
     Args:
         url_fetcher: A callable that downloads a URL.
-        datasets: Datasets to download, e.g.
-            :data:`PIPELINE_DATASETS`.
+        datasets: Datasets to download.
 
     Returns:
         One response per dataset, in the order of ``datasets``.
