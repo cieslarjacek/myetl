@@ -38,21 +38,21 @@ WRITTEN_FILE_MODE: Final[int] = 0o644
 
 def read_output_dir(
     environment: Mapping[str, str],
-    directory_variable: str = OUTPUT_DIR_VARIABLE,
+    directory_dir: str = OUTPUT_DIR_VARIABLE,
     default_dir: Path = DEFAULT_OUTPUT_DIR,
 ) -> Path:
     """Return the output directory configured in ``environment``.
 
     Args:
         environment: Environment variables, e.g. ``os.environ``.
-        directory_variable: Variable that sets the directory.
+        directory_dir: Variable that sets the directory.
         default_dir: Directory when the variable is unset or
             empty.
 
     Returns:
         The configured or the default directory.
     """
-    configured_dir = environment.get(directory_variable, "")
+    configured_dir = environment.get(directory_dir, "")
     if not configured_dir:
         return default_dir
 
