@@ -19,7 +19,6 @@ from myetl.extract.cache import (
     CachePolicy,
     Freshness,
     SnapshotCache,
-    classify_age,
     describe_age,
     read_cache_dir,
     utc_now,
@@ -99,21 +98,21 @@ def test_default_policy_is_24_hours_and_90_days() -> None:
         "from-the-future",
     ],
 )
-def test_classify_age_limits_are_inclusive(
+def test_classify_snapshot_limits_are_inclusive(
     snapshot_age: timedelta, expected_freshness: Freshness
 ) -> None:
     now = FETCHED_AT + snapshot_age
 
-    freshness = classify_age(FETCHED_AT, now, DEFAULT_CACHE_POLICY)
+    freshness = DEFAULT_CACHE_POLICY.classify_snapshot(FETCHED_AT, now)
 
     assert freshness is expected_freshness
 
 
-def test_classify_age_compares_across_time_zones() -> None:
+def test_classify_snapshot_compares_across_time_zones() -> None:
     two_hours_east = timezone(timedelta(hours=2))
     now = datetime(2026, 10, 29, 14, 0, tzinfo=two_hours_east)
 
-    freshness = classify_age(FETCHED_AT, now, DEFAULT_CACHE_POLICY)
+    freshness = DEFAULT_CACHE_POLICY.classify_snapshot(FETCHED_AT, now)
 
     assert freshness is Freshness.FRESH
 

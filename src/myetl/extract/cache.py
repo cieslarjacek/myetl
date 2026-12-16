@@ -17,7 +17,6 @@ __all__ = [
     "Clock",
     "Freshness",
     "SnapshotCache",
-    "classify_age",
     "describe_age",
     "read_cache_dir",
     "utc_now",
@@ -97,6 +96,32 @@ class CachePolicy:
         if self.max_stale_age < self.max_fresh_age:
             raise ValueError(f"max_stale_age below max_fresh_age: {self}")
 
+    def classify_snapshot(
+        self, fetched_at: datetime, now: datetime
+    ) -> Freshness:
+        """Classify a snapshot by its age under this policy.
+
+        Both limits are inclusive: a snapshot exactly 24h old is fresh.
+        A snapshot from the future (the clock was set back) is expired,
+        so it is fetched again rather than trusted.
+
+        Args:
+            fetched_at: When the snapshot was fetched.
+            now: Current time.
+
+        Returns:
+            The freshness of the snapshot at ``now``.
+        """
+        snapshot_age = now - fetched_at
+        if snapshot_age < timedelta(0):
+            return Freshness.EXPIRED
+        if snapshot_age <= self.max_fresh_age:
+            return Freshness.FRESH
+        if snapshot_age <= self.max_stale_age:
+            return Freshness.STALE_USABLE
+
+        return Freshness.EXPIRED
+
 
 DEFAULT_CACHE_POLICY: Final[CachePolicy] = CachePolicy()
 
@@ -104,34 +129,6 @@ DEFAULT_CACHE_POLICY: Final[CachePolicy] = CachePolicy()
 # ----------------------------------------------------------------------
 # Pure logic
 # ----------------------------------------------------------------------
-
-
-def classify_age(
-    fetched_at: datetime, now: datetime, policy: CachePolicy
-) -> Freshness:
-    """Classify a snapshot by its age.
-
-    Both limits are inclusive: a snapshot exactly 24h old is fresh. A
-    snapshot from the future (the clock was set back) is expired, so
-    it is fetched again rather than trusted.
-
-    Args:
-        fetched_at: When the snapshot was fetched.
-        now: Current time.
-        policy: Age limits.
-
-    Returns:
-        The freshness of the snapshot at ``now``.
-    """
-    snapshot_age = now - fetched_at
-    if snapshot_age < timedelta(0):
-        return Freshness.EXPIRED
-    if snapshot_age <= policy.max_fresh_age:
-        return Freshness.FRESH
-    if snapshot_age <= policy.max_stale_age:
-        return Freshness.STALE_USABLE
-
-    return Freshness.EXPIRED
 
 
 def describe_age(snapshot_age: timedelta) -> str:

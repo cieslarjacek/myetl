@@ -120,7 +120,11 @@ class _RunLogHandler(logging.Handler):
     """Appends the log records of a run's thread to the run's log."""
 
     def __init__(
-        self, run: _Run, run_lock: threading.Lock, log_format: str
+        self,
+        run: _Run,
+        run_lock: threading.Lock,
+        *,
+        log_format: str = DEFAULT_LOG_FORMAT,
     ) -> None:
         """Collect the records of the thread named after ``run``.
 
@@ -186,7 +190,9 @@ class RunRegistry:
             self._active_run_id = run.run_id
             self._forget_oldest_finished_runs()
 
-        log_handler = _RunLogHandler(run, self._lock, self._log_format)
+        log_handler = _RunLogHandler(
+            run, self._lock, log_format=self._log_format
+        )
         threading.Thread(
             target=self._execute,
             args=(run, log_handler),
