@@ -136,7 +136,7 @@ image file it produced:
 | **Analyze code (python)**, **Analyze code (actions)** | at once | CodeQL on the Python code and the workflows; findings go to the repository's Security tab |
 | **Audit dependencies** | at once | `make audit`: pip-audit on every version pinned in `uv.lock` |
 | **Build image** | at once | the Dockerfile builds (the image is not pushed) |
-| **Integration tests** | after Build image | `make test-integration` against the built image |
+| **Run integration tests** | after Build image | `make test-integration` against the built image |
 | **Scan image** | after Build image | Grype on the built image: high or critical vulnerabilities that have a fix |
 
 If the integration tests fail, the service containers' logs are kept as
