@@ -32,7 +32,6 @@ from myetl.extract.cache import (
     Clock,
     Freshness,
     SnapshotCache,
-    classify_age,
     describe_age,
     utc_now,
 )
@@ -202,8 +201,8 @@ class Extractor:
         Returns:
             ``True`` if the snapshot is fresh now.
         """
-        freshness = classify_age(
-            snapshot.fetched_at, self._clock(), self._cache.policy
+        freshness = self._cache.policy.classify_snapshot(
+            snapshot.fetched_at, self._clock()
         )
         return freshness is Freshness.FRESH
 
@@ -269,7 +268,7 @@ class Extractor:
 
         now = self._clock()
         policy = self._cache.policy
-        freshness = classify_age(cached_snapshot.fetched_at, now, policy)
+        freshness = policy.classify_snapshot(cached_snapshot.fetched_at, now)
         if freshness is Freshness.EXPIRED:
             reason = (
                 f"{fetch_failure}; cached snapshot from "

@@ -205,15 +205,19 @@ DERIVED_STEPS: Final[tuple[DfStep, ...]] = (
 
 @dataclass(frozen=True, slots=True)
 class _Grid:
-    """Rows of the output data frame: each country in scope by year.
+    """Rows and value columns of the output data frame.
+
+    The rows are each country in scope by year.
 
     Attributes:
         iso3_codes: Countries, sorted.
         years: Years, ascending.
+        variable_names: Value columns, in output order.
     """
 
     iso3_codes: tuple[str, ...]
     years: range
+    variable_names: tuple[str, ...]
 
     def to_index(self) -> pd.MultiIndex:
         """Return the grid as a ``(country, year)`` index.
@@ -304,9 +308,9 @@ def build_output_df(
     grid = _Grid(
         iso3_codes=tuple(sorted(country.iso3 for country in countries)),
         years=_find_grid_years(long_df, first_year),
+        variable_names=tuple(column.name for column in output_columns),
     )
-    variable_names = [column.name for column in output_columns]
-    wide_df = _pivot_to_grid(long_df, grid, variable_names)
+    wide_df = _pivot_to_grid(long_df, grid)
     name_by_iso3 = {country.iso3: country.name for country in countries}
     output_df = _add_key_columns(wide_df, name_by_iso3)
 
@@ -378,14 +382,13 @@ def _find_grid_years(
 def _pivot_to_grid(
     long_df: pd.DataFrame,
     grid: _Grid,
-    variable_names: list[str],
 ) -> pd.DataFrame:
     """Return one row per grid entry and one column per variable.
 
     Args:
         long_df: Annual observations.
-        grid: Countries and years of the rows.
-        variable_names: Variables to keep, in column order.
+        grid: Countries and years of the rows, and the variables to
+            keep, in column order.
 
     Returns:
         Values indexed by ``(country, year)``; missing where no source
@@ -399,7 +402,7 @@ def _pivot_to_grid(
     )
 
     return wide_df.reindex(
-        index=grid.to_index(), columns=variable_names
+        index=grid.to_index(), columns=list(grid.variable_names)
     ).rename_axis(columns=None)
 
 
