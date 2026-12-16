@@ -104,29 +104,18 @@ def _parse_settings(
     return replace(settings, output_dir=output_dir)
 
 
-def _describe_environment(
-    cache_variable: str = CACHE_DIR_VARIABLE,
-    default_cache_dir: Path = DEFAULT_CACHE_DIR,
-    output_variable: str = OUTPUT_DIR_VARIABLE,
-    default_output_dir: Path = DEFAULT_OUTPUT_DIR,
-) -> str:
+def _describe_environment() -> str:
     """Return the help text on environment variables and an example.
-
-    Args:
-        cache_variable: Variable that sets the cache directory.
-        default_cache_dir: Cache directory when it is unset.
-        output_variable: Variable that sets the output directory.
-        default_output_dir: Output directory when it is unset.
 
     Returns:
         The text shown after the options.
     """
     return (
         "environment variables:\n"
-        f"  {cache_variable:<18}snapshot cache "
-        f"(default: {default_cache_dir})\n"
-        f"  {output_variable:<18}output directory "
-        f"(default: {default_output_dir})\n"
+        f"  {CACHE_DIR_VARIABLE:<18}snapshot cache "
+        f"(default: {DEFAULT_CACHE_DIR})\n"
+        f"  {OUTPUT_DIR_VARIABLE:<18}output directory "
+        f"(default: {DEFAULT_OUTPUT_DIR})\n"
         "\n"
         "example:\n"
         "  python -m myetl --output-dir /tmp/myetl"

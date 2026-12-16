@@ -46,7 +46,6 @@ from myetl.sources import owid as owid_source
 from myetl.sources import worldbank as worldbank_source
 from myetl.transform.observations import (
     OBSERVATION_COLUMNS,
-    ObservationColumns,
 )
 from myetl.transform.steps import DfStep, Ratio, VariableDeriver
 
@@ -216,15 +215,13 @@ class _Grid:
     iso3_codes: tuple[str, ...]
     years: range
 
-    def to_index(self, columns: ObservationColumns) -> pd.MultiIndex:
+    def to_index(self) -> pd.MultiIndex:
         """Return the grid as a ``(country, year)`` index.
-
-        Args:
-            columns: Names of the observation columns.
 
         Returns:
             One entry per country and year, sorted.
         """
+        columns = OBSERVATION_COLUMNS
         return pd.MultiIndex.from_product(
             [self.iso3_codes, self.years],
             names=[columns.country, columns.year],
@@ -314,9 +311,7 @@ def build_output_df(
     return _round_values(output_df, output_columns)
 
 
-def format_csv(
-    output_df: pd.DataFrame, encoding: str = OUTPUT_ENCODING
-) -> bytes:
+def format_csv(output_df: pd.DataFrame) -> bytes:
     """Return the output data frame as CSV.
 
     Comma-separated with a header row, ``.`` as the decimal separator,
@@ -324,13 +319,12 @@ def format_csv(
 
     Args:
         output_df: The output data frame.
-        encoding: Text encoding of the CSV.
 
     Returns:
         The CSV document.
     """
     csv_text = output_df.to_csv(index=False, lineterminator="\n")
-    return csv_text.encode(encoding)
+    return csv_text.encode(OUTPUT_ENCODING)
 
 
 def _require_snapshots(
@@ -357,14 +351,12 @@ def _require_snapshots(
 def _find_grid_years(
     long_df: pd.DataFrame,
     first_year: int,
-    columns: ObservationColumns = OBSERVATION_COLUMNS,
 ) -> range:
     """Return the years from the first year to the latest with a value.
 
     Args:
         long_df: Annual observations.
         first_year: First year of the grid.
-        columns: Names of the observation columns.
 
     Returns:
         The grid's years.
@@ -373,6 +365,7 @@ def _find_grid_years(
         NoObservationsError: If no observation is from the first year
             on.
     """
+    columns = OBSERVATION_COLUMNS
     observed_years = long_df[columns.year]
     if observed_years.empty or observed_years.max() < first_year:
         raise NoObservationsError(first_year)
@@ -384,7 +377,6 @@ def _pivot_to_grid(
     long_df: pd.DataFrame,
     grid: _Grid,
     variable_names: list[str],
-    columns: ObservationColumns = OBSERVATION_COLUMNS,
 ) -> pd.DataFrame:
     """Return one row per grid entry and one column per variable.
 
@@ -392,12 +384,12 @@ def _pivot_to_grid(
         long_df: Annual observations.
         grid: Countries and years of the rows.
         variable_names: Variables to keep, in column order.
-        columns: Names of the observation columns.
 
     Returns:
         Values indexed by ``(country, year)``; missing where no source
         has a value.
     """
+    columns = OBSERVATION_COLUMNS
     wide_df = long_df.pivot(
         index=[columns.country, columns.year],
         columns=columns.variable,
@@ -405,26 +397,25 @@ def _pivot_to_grid(
     )
 
     return wide_df.reindex(
-        index=grid.to_index(columns), columns=variable_names
+        index=grid.to_index(), columns=variable_names
     ).rename_axis(columns=None)
 
 
 def _add_key_columns(
     wide_df: pd.DataFrame,
     name_by_iso3: Mapping[str, str],
-    columns: ObservationColumns = OBSERVATION_COLUMNS,
 ) -> pd.DataFrame:
     """Return the values with the key columns first.
 
     Args:
         wide_df: Values indexed by ``(country, year)``.
         name_by_iso3: ISO3 code -> country name.
-        columns: Names of the observation columns.
 
     Returns:
         ``country_iso3``, ``country_name`` and ``year``, then the
         values.
     """
+    columns = OBSERVATION_COLUMNS
     keyed_df = wide_df.reset_index().rename(
         columns={
             columns.country: str(KeyColumn.COUNTRY_ISO3),

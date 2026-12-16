@@ -15,7 +15,6 @@ __all__ = [
     "LABEL_SEPARATOR",
     "MONTHLY_GENERATION",
     "PIPELINE_DATASETS",
-    "REQUEST_URL_SETTINGS",
     "REQUIRED_COLUMNS",
     "RES_SHARE",
     "SOURCE_NAME",
@@ -23,12 +22,9 @@ __all__ = [
     "Column",
     "Dataset",
     "DimensionFilter",
-    "EndpointSettings",
     "EnergyProduct",
     "Period",
     "PeriodRange",
-    "QuerySettings",
-    "RequestUrlSettings",
     "VariableCodes",
     "fetch_datasets",
     "get_value_code",
@@ -102,56 +98,7 @@ type Period = str | None
 type PeriodRange = tuple[Period, Period]
 
 
-@dataclass(frozen=True, slots=True)
-class EndpointSettings:
-    """Path of request URLs: ``<base_url>/<DATASET>/<version>``.
-
-    Attributes:
-        base_url: Data endpoint.
-        dataflow_version: Version of every dataflow requested.
-    """
-
-    base_url: str = API_BASE_URL
-    dataflow_version: str = DATAFLOW_VERSION
-
-
-@dataclass(frozen=True, slots=True)
-class QuerySettings:
-    """Query of request URLs, apart from the dimension filters.
-
-    Attributes:
-        format_params: Query parameters that select the response
-            format.
-        safe_characters: Characters kept unescaped in the query.
-    """
-
-    format_params: tuple[tuple[str, str], ...] = FORMAT_PARAMS
-    safe_characters: str = URL_SAFE_CHARACTERS
-
-
-@dataclass(frozen=True, slots=True)
-class RequestUrlSettings:
-    """How request URLs are built.
-
-    The defaults are the module constants, so the pipeline uses
-    :data:`REQUEST_URL_SETTINGS`. Other values are for tests.
-
-    Attributes:
-        endpoint: Path of the URL.
-        query: Query of the URL.
-    """
-
-    endpoint: EndpointSettings = EndpointSettings()
-    query: QuerySettings = QuerySettings()
-
-
-#: Request URL settings used by the pipeline.
-REQUEST_URL_SETTINGS: Final[RequestUrlSettings] = RequestUrlSettings()
-
-
-def get_value_code(
-    coded_value: str, *, separator: str = LABEL_SEPARATOR
-) -> str:
+def get_value_code(coded_value: str) -> str:
     """Return the code or label part of a coded value or column name.
 
     ``get_value_code`` returns the part before the separator,
@@ -161,8 +108,6 @@ def get_value_code(
         coded_value: A value or header name as returned with
             ``labels=both``. E.g. ``"AT: Austria"`` or
             ``"TIME_PERIOD: Time"``.
-        separator: Separates the code from the label. Must match
-            the ``labels`` setting of the request.
 
     Returns:
         The code (``"TIME_PERIOD: Time"`` gives ``"TIME_PERIOD"``) or
@@ -170,14 +115,14 @@ def get_value_code(
         without a separator the code is the whole value and the label
         is an empty string.
     """
-    return coded_value.partition(separator)[0]
+    return coded_value.partition(LABEL_SEPARATOR)[0]
 
 
 @share_docstring(get_value_code)
 def get_value_label(  # noqa: D103 (docstring shared from get_value_code)
-    coded_value: str, *, separator: str = LABEL_SEPARATOR
+    coded_value: str,
 ) -> str:
-    return coded_value.partition(separator)[2]
+    return coded_value.partition(LABEL_SEPARATOR)[2]
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,9 +174,7 @@ class Dataset:
     variables: VariableCodes
 
     def create_request_url(
-        self,
-        period_range: PeriodRange | None = None,
-        request_settings: RequestUrlSettings = REQUEST_URL_SETTINGS,
+        self, period_range: PeriodRange | None = None
     ) -> str:
         """Build the request URL, optionally limited to a time range.
 
@@ -241,26 +184,22 @@ class Dataset:
         Args:
             period_range: First and last period (inclusive), or
                 ``None`` for the full time range.
-            request_settings: How the URL is built.
 
         Returns:
             Absolute URL for the SDMX-CSV 2.0 response.
         """
         filters = [*self.filters, *_create_time_filter(period_range)]
         query_params = [
-            *request_settings.query.format_params,
+            *FORMAT_PARAMS,
             *(
                 dimension_filter.as_query_param()
                 for dimension_filter in filters
             ),
         ]
-        endpoint = request_settings.endpoint
-        query = urlencode(
-            query_params, safe=request_settings.query.safe_characters
-        )
-        dataflow_path = f"{self.code.upper()}/{endpoint.dataflow_version}"
+        query = urlencode(query_params, safe=URL_SAFE_CHARACTERS)
+        dataflow_path = f"{self.code.upper()}/{DATAFLOW_VERSION}"
 
-        return f"{endpoint.base_url}/{dataflow_path}?{query}"
+        return f"{API_BASE_URL}/{dataflow_path}?{query}"
 
     def fetch_csv(
         self, url_fetcher: Fetcher, period_range: PeriodRange | None = None

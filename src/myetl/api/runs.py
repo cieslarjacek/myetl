@@ -152,7 +152,6 @@ class RunRegistry:
         run_job: Callable[[], None],
         clock: Clock = utc_now,
         max_kept_runs: int = MAX_KEPT_RUNS,
-        captured_logger: str = CAPTURED_LOGGER,
         log_format: str = LOG_FORMAT,
     ) -> None:
         """Prepare a registry with no runs.
@@ -161,14 +160,12 @@ class RunRegistry:
             run_job: Runs the ETL once; raises if the run fails.
             clock: Returns the current time when called.
             max_kept_runs: Runs kept in memory.
-            captured_logger: Name of the logger whose records, and
-                those of its children, form a run's log.
             log_format: Format of a run's log lines.
         """
         self._run_job = run_job
         self._clock = clock
         self._max_kept_runs = max_kept_runs
-        self._captured_logger = logging.getLogger(captured_logger)
+        self._captured_logger = logging.getLogger(CAPTURED_LOGGER)
         self._log_format = log_format
         self._lock = threading.Lock()
         self._runs: dict[str, _Run] = {}

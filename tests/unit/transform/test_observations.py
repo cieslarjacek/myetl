@@ -49,10 +49,6 @@ def test_annual_sub_period_is_one() -> None:
     assert ANNUAL_SUB_PERIOD == 1
 
 
-def test_parse_period_uses_given_annual_sub_period() -> None:
-    assert parse_period("2008", annual_sub_period=0) == Period(2008, 0)
-
-
 # --------------------------------------------------------------------
 # Columns
 # --------------------------------------------------------------------

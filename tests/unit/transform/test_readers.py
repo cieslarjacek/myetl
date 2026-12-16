@@ -66,14 +66,6 @@ def test_csv_responses_are_concatenated_in_order() -> None:
     assert df["a"].tolist() == ["1", "3"]
 
 
-def test_csv_reader_uses_given_encoding() -> None:
-    response = csv_response("país\nEspaña\n".encode("latin-1"))
-
-    df = CsvReader(encoding="latin-1").read([response])
-
-    assert df.to_dict("records") == [{"país": "España"}]
-
-
 def test_csv_reader_without_responses_fails() -> None:
     with pytest.raises(DfFormatError, match="CsvReader: no responses"):
         CsvReader().read([])

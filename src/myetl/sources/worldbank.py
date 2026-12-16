@@ -15,16 +15,12 @@ __all__ = [
     "PAGE_SIZE",
     "PIPELINE_INDICATORS",
     "POPULATION",
-    "REQUEST_URL_SETTINGS",
     "SOURCE_NAME",
     "URL_SAFE_CHARACTERS",
-    "EndpointSettings",
     "Indicator",
     "JsonObject",
     "Page",
-    "QuerySettings",
     "RecordField",
-    "RequestUrlSettings",
     "fetch_indicators",
     "parse_page",
 ]
@@ -86,78 +82,6 @@ _ERROR_EXCERPT_CHARACTERS: Final[int] = 200
 
 #: One observation as decoded from the response.
 type JsonObject = dict[str, object]
-
-
-def _validate_positive(name: str, value: int) -> None:
-    """Raise if ``value`` is less than 1.
-
-    Args:
-        name: Parameter name, for the error message.
-        value: Value to check.
-
-    Raises:
-        ValueError: If ``value`` is less than 1.
-    """
-    if value < 1:
-        raise ValueError(f"{name} must be >= 1, got {value}")
-
-
-@dataclass(frozen=True, slots=True)
-class EndpointSettings:
-    """Path of request URLs.
-
-    The indicator path ``country/all/indicator/<CODE>`` is appended to
-    :attr:`base_url`.
-
-    Attributes:
-        base_url: API endpoint.
-    """
-
-    base_url: str = API_BASE_URL
-
-
-@dataclass(frozen=True, slots=True)
-class QuerySettings:
-    """Query of request URLs, apart from the years and page number.
-
-    Attributes:
-        format_params: Query parameters that select the response
-            format.
-        page_size: Rows per page.
-        safe_characters: Characters kept unescaped in the query.
-
-    Raises:
-        ValueError: If ``page_size`` is less than 1.
-    """
-
-    format_params: tuple[tuple[str, str], ...] = FORMAT_PARAMS
-    page_size: int = PAGE_SIZE
-    safe_characters: str = URL_SAFE_CHARACTERS
-
-    def __post_init__(self) -> None:
-        """Reject a page size below 1."""
-        _validate_positive("page_size", self.page_size)
-
-
-@dataclass(frozen=True, slots=True)
-class RequestUrlSettings:
-    """How request URLs are built.
-
-    The defaults are the module constants, so the pipeline uses
-    :data:`REQUEST_URL_SETTINGS`; other values are for tests (for
-    example a small page size, to get several pages).
-
-    Attributes:
-        endpoint: Path of the URL.
-        query: Query of the URL.
-    """
-
-    endpoint: EndpointSettings = EndpointSettings()
-    query: QuerySettings = QuerySettings()
-
-
-#: Request URL settings used by the pipeline.
-REQUEST_URL_SETTINGS: Final[RequestUrlSettings] = RequestUrlSettings()
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,7 +178,8 @@ class Indicator:
         self,
         year_range: YearRange,
         page_number: int = FIRST_PAGE_NUMBER,
-        request_settings: RequestUrlSettings = REQUEST_URL_SETTINGS,
+        *,
+        page_size: int = PAGE_SIZE,
     ) -> str:
         """Build the request URL for one page, all economies.
 
@@ -262,38 +187,40 @@ class Indicator:
             year_range: Years to request.
             page_number: Which page of the paginated response to
                 request.
-            request_settings: How the URL is built.
+            page_size: Rows per page.
 
         Returns:
             Absolute URL for the JSON response.
 
         Raises:
-            ValueError: If ``page_number`` is before the first page.
+            ValueError: If ``page_number`` is before the first page or
+                ``page_size`` is less than 1.
         """
         if page_number < FIRST_PAGE_NUMBER:
             raise ValueError(
                 f"page_number must be >= {FIRST_PAGE_NUMBER}, "
                 f"got {page_number}"
             )
+        if page_size < 1:
+            raise ValueError(f"page_size must be >= 1, got {page_size}")
 
-        query_settings = request_settings.query
         query_params = [
-            *query_settings.format_params,
+            *FORMAT_PARAMS,
             ("date", f"{year_range.first}:{year_range.last}"),
-            ("per_page", str(query_settings.page_size)),
+            ("per_page", str(page_size)),
             ("page", str(page_number)),
         ]
-        query = urlencode(query_params, safe=query_settings.safe_characters)
+        query = urlencode(query_params, safe=URL_SAFE_CHARACTERS)
         indicator_path = f"country/all/indicator/{self.code}"
-        base_url = request_settings.endpoint.base_url
 
-        return f"{base_url}/{indicator_path}?{query}"
+        return f"{API_BASE_URL}/{indicator_path}?{query}"
 
     def fetch_pages(
         self,
         url_fetcher: Fetcher,
         year_range: YearRange,
-        request_settings: RequestUrlSettings = REQUEST_URL_SETTINGS,
+        *,
+        page_size: int = PAGE_SIZE,
     ) -> tuple[SourceResponse, ...]:
         """Download every page, failing on an unexpected page.
 
@@ -303,7 +230,7 @@ class Indicator:
         Args:
             url_fetcher: A callable that downloads a URL.
             year_range: Years to request.
-            request_settings: How the URLs are built.
+            page_size: Rows per page.
 
         Returns:
             One response per page, byte for byte, in page order, each
@@ -311,11 +238,12 @@ class Indicator:
 
         Raises:
             ResponseFormatError: If a page is not ``[metadata, rows]``.
+            ValueError: If ``page_size`` is less than 1.
         """
         page_responses: list[SourceResponse] = []
         for current_page in itertools.count(FIRST_PAGE_NUMBER):
             url = self.create_request_url(
-                year_range, current_page, request_settings
+                year_range, current_page, page_size=page_size
             )
             page_response = SourceResponse(self.code, url, url_fetcher(url))
             page_responses.append(page_response)

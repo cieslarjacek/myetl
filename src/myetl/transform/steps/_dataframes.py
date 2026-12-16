@@ -7,38 +7,34 @@ from collections.abc import Iterable
 import pandas as pd
 
 from myetl.transform.observations import (
+    OBSERVATION_COLUMNS,
     DfFormatError,
-    ObservationColumns,
 )
 
 
-def order_columns(
-    long_df: pd.DataFrame, columns: ObservationColumns
-) -> pd.DataFrame:
+def order_columns(long_df: pd.DataFrame) -> pd.DataFrame:
     """Return the observation columns in their standard order.
 
     Args:
         long_df: Observations, possibly in another column order.
-        columns: Names of the observation columns in the right order.
 
     Returns:
         Country, year, sub-period, variable and value columns.
     """
+    columns = OBSERVATION_COLUMNS
     return long_df.loc[:, [*columns.observation_key, columns.value]]
 
 
-def pivot_to_wide(
-    long_df: pd.DataFrame, columns: ObservationColumns
-) -> pd.DataFrame:
+def pivot_to_wide(long_df: pd.DataFrame) -> pd.DataFrame:
     """Return one row per country and period, one column per variable.
 
     Args:
         long_df: Observations.
-        columns: Names of the observation columns.
 
     Returns:
         Values indexed by country, year and sub-period.
     """
+    columns = OBSERVATION_COLUMNS
     return long_df.pivot(
         index=list(columns.period_key),
         columns=columns.variable,

@@ -154,21 +154,18 @@ def download_output(settings: SettingsDependency) -> FileResponse:
     return _create_csv_response(output_path)
 
 
-def _create_csv_response(
-    output_path: Path, media_type: str = CSV_MEDIA_TYPE
-) -> FileResponse:
+def _create_csv_response(output_path: Path) -> FileResponse:
     """Return the CSV as a download named after the day it was written.
 
     Args:
         output_path: Path of the output CSV.
-        media_type: Media type of the CSV.
 
     Returns:
         The file response.
     """
     return FileResponse(
         output_path,
-        media_type=media_type,
+        media_type=CSV_MEDIA_TYPE,
         filename=_name_download(output_path),
     )
 

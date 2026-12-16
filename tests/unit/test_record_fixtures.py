@@ -104,7 +104,7 @@ def world_bank_pages(
         url = indicator.create_request_url(
             recorder.SLICE_YEARS,
             page_number,
-            recorder.WORLD_BANK_URL_SETTINGS,
+            page_size=recorder.DEFAULT_WORLD_BANK_PAGE_SIZE,
         )
         page_metadata = {"page": page_number, "pages": total_pages}
         canned_responses[url] = json.dumps([page_metadata, page_rows]).encode()
@@ -310,7 +310,7 @@ def test_world_bank_error_message_fails() -> None:
     first_page_url = worldbank.GDP_PPP.create_request_url(
         recorder.SLICE_YEARS,
         worldbank.FIRST_PAGE_NUMBER,
-        recorder.WORLD_BANK_URL_SETTINGS,
+        page_size=recorder.DEFAULT_WORLD_BANK_PAGE_SIZE,
     )
     api_error = [{"message": [{"id": "120", "value": "Invalid value"}]}]
     url_fetcher = create_url_fetcher(
