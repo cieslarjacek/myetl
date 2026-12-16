@@ -24,7 +24,6 @@ from myetl.transform.observations import (
     ANNUAL_SUB_PERIOD,
     OBSERVATION_COLUMNS,
     DfFormatError,
-    ObservationColumns,
 )
 from myetl.transform.steps._dataframes import order_columns, pivot_to_wide
 
@@ -130,12 +129,10 @@ class VariableDeriver:
     Attributes:
         target_col: Name of the new variable.
         formula: How it is computed.
-        columns: Names of the observation columns.
     """
 
     target_col: str
     formula: NewVariableFormula
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return the observations plus the new variable.
@@ -149,7 +146,7 @@ class VariableDeriver:
         Raises:
             DfFormatError: If the target variable already exists.
         """
-        columns = self.columns
+        columns = OBSERVATION_COLUMNS
         if (long_df[columns.variable] == self.target_col).any():
             step_name = type(self).__name__
             problem = (
@@ -160,7 +157,7 @@ class VariableDeriver:
         operand_rows = long_df[
             long_df[columns.variable].isin(self.formula.operands)
         ]
-        wide_df = pivot_to_wide(operand_rows, columns)
+        wide_df = pivot_to_wide(operand_rows)
         if not set(self.formula.operands) <= set(wide_df.columns):
             return long_df
 
@@ -174,7 +171,7 @@ class VariableDeriver:
         )
 
         return pd.concat(
-            [long_df, order_columns(derived_rows, columns)], ignore_index=True
+            [long_df, order_columns(derived_rows)], ignore_index=True
         )
 
 
@@ -196,14 +193,10 @@ class YearAggregator:
     Attributes:
         periods_per_year: Sub-periods in a complete year: 1, 2 or 12.
         aggregation: How the sub-periods are combined.
-        columns: Names of the observation columns.
-        annual_sub_period: Sub-period given to the annual values.
     """
 
     periods_per_year: int
     aggregation: Aggregation
-    columns: ObservationColumns = OBSERVATION_COLUMNS
-    annual_sub_period: int = ANNUAL_SUB_PERIOD
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return one observation per country, year and variable.
@@ -218,7 +211,7 @@ class YearAggregator:
             DfFormatError: If a sub-period exceeds
                 :attr:`periods_per_year`.
         """
-        columns = self.columns
+        columns = OBSERVATION_COLUMNS
         _require_sub_periods_within(
             long_df[columns.sub_period],
             self.periods_per_year,
@@ -234,10 +227,10 @@ class YearAggregator:
         annual_rows = (
             annual_values[is_complete]
             .reset_index()
-            .assign(**{columns.sub_period: self.annual_sub_period})
+            .assign(**{columns.sub_period: ANNUAL_SUB_PERIOD})
         )
 
-        return order_columns(annual_rows, columns)
+        return order_columns(annual_rows)
 
 
 def _require_sub_periods_within(
@@ -271,12 +264,10 @@ class VariableScaler:
     Attributes:
         target_cols: Names of the variables to scale.
         factor: Multiplier, e.g. 0.001.
-        columns: Names of the observation columns.
     """
 
     target_cols: tuple[str, ...]
     factor: float
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return the observations with the chosen variables scaled.
@@ -288,7 +279,7 @@ class VariableScaler:
             The observations with the chosen variables scaled and other
             variables unchanged.
         """
-        columns = self.columns
+        columns = OBSERVATION_COLUMNS
         is_scaled = long_df[columns.variable].isin(self.target_cols)
         scaled_values = long_df[columns.value].mask(
             is_scaled, long_df[columns.value] * self.factor

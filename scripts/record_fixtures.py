@@ -112,9 +112,7 @@ EUROSTAT_SLICES: Final[tuple[EurostatSlice, ...]] = (
 )
 
 #: Small page size, so the World Bank slice spans several pages.
-WORLD_BANK_URL_SETTINGS: Final[worldbank.RequestUrlSettings] = (
-    worldbank.RequestUrlSettings(query=worldbank.QuerySettings(page_size=200))
-)
+DEFAULT_WORLD_BANK_PAGE_SIZE: Final[int] = 200
 
 #: Output locations (this file lives in ``<repo>/scripts/``).
 FIXTURES_DIR: Final[Path] = (
@@ -383,7 +381,7 @@ def _record_indicator(
     """
     source_name = f"World Bank {indicator.code}"
     page_responses = indicator.fetch_pages(
-        url_fetcher, SLICE_YEARS, WORLD_BANK_URL_SETTINGS
+        url_fetcher, SLICE_YEARS, page_size=DEFAULT_WORLD_BANK_PAGE_SIZE
     )
     indicator_folder = Path("worldbank") / indicator.code
     fixtures: list[Fixture] = []

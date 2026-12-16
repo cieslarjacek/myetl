@@ -52,12 +52,10 @@ class EtlSettings:
     Attributes:
         cache_dir: Directory of the snapshot cache.
         output_dir: Directory of the output CSV.
-        output_file_name: File name of the output CSV.
     """
 
     cache_dir: Path
     output_dir: Path
-    output_file_name: str = OUTPUT_FILE_NAME
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> Self:
@@ -77,7 +75,7 @@ class EtlSettings:
     @property
     def output_path(self) -> Path:
         """Path of the output CSV."""
-        return self.output_dir / self.output_file_name
+        return self.output_dir / OUTPUT_FILE_NAME
 
 
 def run_etl(

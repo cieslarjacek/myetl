@@ -152,19 +152,16 @@ class Snapshot:
         return matching_responses
 
 
-def validate_source_name(
-    source_name: str, expected_pattern: re.Pattern[str] = _SOURCE_NAME_PATTERN
-) -> None:
+def validate_source_name(source_name: str) -> None:
     """Raise if a source name is unsafe as a file name.
 
     Args:
         source_name: Name to check.
-        expected_pattern: Pattern to match.
 
     Raises:
         ValueError: If the name does not match the pattern.
     """
-    if not expected_pattern.fullmatch(source_name):
+    if not _SOURCE_NAME_PATTERN.fullmatch(source_name):
         raise ValueError(f"invalid source name: {source_name!r}")
 
 

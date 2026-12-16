@@ -118,16 +118,11 @@ class Period:
 
 def parse_period(
     period_text: str,
-    period_pattern: re.Pattern[str] = PERIOD_PATTERN,
-    annual_sub_period: int = ANNUAL_SUB_PERIOD,
 ) -> Period:
     """Parse a period as written by a source.
 
     Args:
         period_text: E.g. ``"2008"``, ``"2008-S2"`` or ``"2008-07"``.
-        period_pattern: Pattern with the groups ``year``, ``half`` and
-            ``month``.
-        annual_sub_period: Sub-period given to a plain year.
 
     Returns:
         The whole year: ``"2008"`` gives (2008, 1).
@@ -137,14 +132,14 @@ def parse_period(
     Raises:
         DfFormatError: If the text is not a year, half-year or month.
     """
-    period_match = period_pattern.fullmatch(period_text)
+    period_match = PERIOD_PATTERN.fullmatch(period_text)
     if period_match is None:
         problem = f"expected a year, half-year or month, found {period_text!r}"
         raise DfFormatError(problem)
 
     sub_period_text = period_match["half"] or period_match["month"]
     if sub_period_text is None:
-        return Period(int(period_match["year"]), annual_sub_period)
+        return Period(int(period_match["year"]), ANNUAL_SUB_PERIOD)
 
     return Period(int(period_match["year"]), int(sub_period_text))
 

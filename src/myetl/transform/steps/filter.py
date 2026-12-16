@@ -12,7 +12,6 @@ import pandas as pd
 
 from myetl.transform.observations import (
     OBSERVATION_COLUMNS,
-    ObservationColumns,
 )
 from myetl.transform.steps._dataframes import require_unique
 
@@ -29,11 +28,9 @@ class CountryFilter:
     Attributes:
         country_keys: Source country key -> ISO3 code, e.g. ``"Greece"``
             -> ``"GRC"`` for Eurostat, or ISO3 -> ISO3.
-        columns: Names of the observation columns.
     """
 
     country_keys: Mapping[str, str]
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return the rows in scope with ISO3 codes as country keys.
@@ -48,7 +45,7 @@ class CountryFilter:
             DfFormatError: If two rows in scope share country, period
                 and variable, e.g. two keys mapped to one country.
         """
-        columns = self.columns
+        columns = OBSERVATION_COLUMNS
         iso3_codes = long_df[columns.country].map(dict(self.country_keys))
         in_scope_df = long_df.assign(**{columns.country: iso3_codes})
         in_scope_df = in_scope_df[iso3_codes.notna()]
@@ -68,11 +65,9 @@ class YearFilter:
 
     Attributes:
         first_year: First year kept.
-        columns: Names of the observation columns.
     """
 
     first_year: int
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return the rows from :attr:`first_year` on.
@@ -83,7 +78,7 @@ class YearFilter:
         Returns:
             The rows of the kept years.
         """
-        is_kept = long_df[self.columns.year] >= self.first_year
+        is_kept = long_df[OBSERVATION_COLUMNS.year] >= self.first_year
         return long_df[is_kept].reset_index(drop=True)
 
 
@@ -96,11 +91,9 @@ class VariablesSelector:
     Attributes:
         variable_names: Source variable -> new name. Other variables are
             dropped.
-        columns: Names of the observation columns.
     """
 
     variable_names: Mapping[str, str]
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return the chosen variables renamed.
@@ -111,7 +104,7 @@ class VariablesSelector:
         Returns:
             The rows of the chosen variables.
         """
-        variable_column = self.columns.variable
+        variable_column = OBSERVATION_COLUMNS.variable
         new_names = long_df[variable_column].map(dict(self.variable_names))
         selected_df = long_df.assign(**{variable_column: new_names})
 

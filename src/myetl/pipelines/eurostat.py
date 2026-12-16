@@ -71,7 +71,6 @@ _GENERATION_VARIABLES: Final[tuple[str, ...]] = (
 def _build_observation_steps(
     dataset: eurostat.Dataset,
     country_keys: Mapping[str, str] = scope.ISO3_BY_EUROSTAT_NAME,
-    columns: type[eurostat.Column] = eurostat.Column,
 ) -> tuple[DfStep, ...]:
     """Return the steps from a dataset's CSV to observations in scope.
 
@@ -81,7 +80,6 @@ def _build_observation_steps(
     Args:
         dataset: The dataset read.
         country_keys: Eurostat label -> ISO3 code.
-        columns: Codes of the columns every dataset has.
 
     Returns:
         The steps, in order.
@@ -91,13 +89,13 @@ def _build_observation_steps(
         ValueExtractor(
             (dataset.variables.source_column,), eurostat.get_value_code
         ),
-        ValueExtractor((columns.GEO,), eurostat.get_value_label),
+        ValueExtractor((eurostat.Column.GEO,), eurostat.get_value_label),
         ObservationBuilder(
             SourceColumns(
-                columns.GEO,
-                columns.PERIOD,
+                eurostat.Column.GEO,
+                eurostat.Column.PERIOD,
                 dataset.variables.source_column,
-                columns.VALUE,
+                eurostat.Column.VALUE,
             )
         ),
         PeriodParser(),

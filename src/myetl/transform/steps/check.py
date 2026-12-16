@@ -26,7 +26,6 @@ import pandas as pd
 from myetl.transform.observations import (
     FIRST_SUB_PERIOD,
     OBSERVATION_COLUMNS,
-    ObservationColumns,
 )
 from myetl.transform.steps._dataframes import pivot_to_wide
 
@@ -146,12 +145,10 @@ class ImplausibleValueRemover:
         rules: Rules to check.
         source_label: Names the source in warnings, e.g.
             ``"nrg_cb_pem"``.
-        columns: Names of the observation columns.
     """
 
     rules: tuple[PlausibilityRule, ...]
     source_label: str
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return the observations without implausible values.
@@ -162,8 +159,8 @@ class ImplausibleValueRemover:
         Returns:
             The observations minus each violating rule's checked value.
         """
-        columns = self.columns
-        wide_df = pivot_to_wide(long_df, columns)
+        columns = OBSERVATION_COLUMNS
+        wide_df = pivot_to_wide(long_df)
         invalid_keys: list[tuple[str, int, int, str]] = []
 
         for rule in self.rules:
@@ -184,7 +181,7 @@ class ImplausibleValueRemover:
                     )
                 )
 
-        return _drop_observations(long_df, invalid_keys, columns)
+        return _drop_observations(long_df, invalid_keys)
 
     def _warn(
         self, rule: PlausibilityRule, violation: Mapping[Hashable, object]
@@ -196,7 +193,7 @@ class ImplausibleValueRemover:
             violation: Country, year, sub-period and the variable values
                 of the violating period.
         """
-        columns = self.columns
+        columns = OBSERVATION_COLUMNS
         compared_values = {
             variable_name: violation[variable_name]
             for variable_name in rule.needed_variables
@@ -216,7 +213,6 @@ class ImplausibleValueRemover:
 def _drop_observations(
     long_df: pd.DataFrame,
     observation_keys: list[tuple[str, int, int, str]],
-    columns: ObservationColumns,
 ) -> pd.DataFrame:
     """Return the observations without the given ones.
 
@@ -224,11 +220,11 @@ def _drop_observations(
         long_df: Observations.
         observation_keys: Country, year, sub-period and variable of each
             observation to drop.
-        columns: Names of the observation columns.
 
     Returns:
         The remaining observations.
     """
+    columns = OBSERVATION_COLUMNS
     if not observation_keys:
         return long_df
 
@@ -261,8 +257,6 @@ class Gap:
 def find_gaps(
     long_df: pd.DataFrame,
     periods_per_year: int,
-    columns: ObservationColumns = OBSERVATION_COLUMNS,
-    first_sub_period: int = FIRST_SUB_PERIOD,
 ) -> list[Gap]:
     """Find years that miss periods inside a variable.
 
@@ -273,13 +267,12 @@ def find_gaps(
     Args:
         long_df: Observations.
         periods_per_year: Sub-periods in a complete year, e.g. 12.
-        columns: Names of the observation columns.
-        first_sub_period: Number of the first sub-period.
 
     Returns:
         One gap per country, variable and year with missing periods, in
         country, variable and year order.
     """
+    columns = OBSERVATION_COLUMNS
     gaps: list[Gap] = []
     variable_groups = long_df.groupby([columns.country, columns.variable])
 
@@ -293,7 +286,7 @@ def find_gaps(
         )
 
         for year, missing_sub_periods in _find_missing_periods(
-            observed_periods, periods_per_year, first_sub_period
+            observed_periods, periods_per_year
         ):
             gaps.append(
                 Gap(
@@ -310,14 +303,12 @@ def find_gaps(
 def _find_missing_periods(
     observed_periods: set[tuple[int, int]],
     periods_per_year: int,
-    first_sub_period: int,
 ) -> list[tuple[int, tuple[int, ...]]]:
     """Return the missing sub-periods of each year of one variable.
 
     Args:
         observed_periods: (year, sub-period) of every value.
         periods_per_year: Sub-periods in a complete year.
-        first_sub_period: Number of the first sub-period.
 
     Returns:
         (year, missing sub-periods) for each year with any missing.
@@ -330,7 +321,7 @@ def _find_missing_periods(
         year_end = last_sub_period if year == last_year else periods_per_year
         missing_sub_periods = tuple(
             sub_period
-            for sub_period in range(first_sub_period, year_end + 1)
+            for sub_period in range(FIRST_SUB_PERIOD, year_end + 1)
             if (year, sub_period) not in observed_periods
         )
 
@@ -351,12 +342,10 @@ class GapReporter:
         periods_per_year: Sub-periods in a complete year, e.g. 12.
         source_label: Names the source in the log, e.g.
             ``"nrg_cb_pem"``.
-        columns: Names of the observation columns.
     """
 
     periods_per_year: int
     source_label: str
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Log the gaps of ``long_df`` and return it unchanged.
@@ -367,7 +356,7 @@ class GapReporter:
         Returns:
             ``long_df`` itself.
         """
-        gaps = find_gaps(long_df, self.periods_per_year, self.columns)
+        gaps = find_gaps(long_df, self.periods_per_year)
 
         for gap in gaps:
             _logger.warning(

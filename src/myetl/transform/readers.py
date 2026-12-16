@@ -51,12 +51,7 @@ class CsvReader:
     Every column is read as text: converting values is the job of
     :class:`~myetl.transform.steps.ObservationBuilder`, which can tell
     an empty field from a malformed number.
-
-    Attributes:
-        encoding: Text encoding of the CSV.
     """
-
-    encoding: str = CSV_ENCODING
 
     def read(self, responses: Sequence[SourceResponse]) -> pd.DataFrame:
         """Return the rows of every CSV response under one header.
@@ -76,7 +71,7 @@ class CsvReader:
                 io.BytesIO(response.content),
                 dtype=str,
                 keep_default_na=False,
-                encoding=self.encoding,
+                encoding=CSV_ENCODING,
             )
             for response in responses
         ]

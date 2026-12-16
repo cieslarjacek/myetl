@@ -1,6 +1,5 @@
 """Unit tests for ``myetl.sources.eurostat``."""
 
-import dataclasses
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
@@ -9,12 +8,8 @@ from myetl.sources import eurostat
 from myetl.sources.eurostat import (
     HOUSEHOLD_PRICE,
     MONTHLY_GENERATION,
-    REQUEST_URL_SETTINGS,
     RES_SHARE,
-    EndpointSettings,
     PeriodRange,
-    QuerySettings,
-    RequestUrlSettings,
 )
 from myetl.sources.response_validation import ResponseFormatError
 
@@ -92,49 +87,6 @@ def test_eurostat_url_time_range(
     assert "%2B" in url or "+" not in expected
 
 
-def test_dataflow_version_comes_from_settings() -> None:
-    settings = RequestUrlSettings(
-        endpoint=EndpointSettings(dataflow_version="2.0")
-    )
-
-    url = RES_SHARE.create_request_url(request_settings=settings)
-
-    assert urlsplit(url).path.endswith("/NRG_IND_REN/2.0")
-
-
-# --------------------------------------------------------------------
-# Request URL settings
-# --------------------------------------------------------------------
-
-
-def test_default_settings_come_from_module_constants() -> None:
-    from_constants = RequestUrlSettings(
-        EndpointSettings(eurostat.API_BASE_URL, eurostat.DATAFLOW_VERSION),
-        QuerySettings(eurostat.FORMAT_PARAMS, eurostat.URL_SAFE_CHARACTERS),
-    )
-
-    assert from_constants == REQUEST_URL_SETTINGS
-
-
-def test_injected_settings_change_base_url_and_format() -> None:
-    settings = RequestUrlSettings(
-        endpoint=EndpointSettings(base_url="https://example.test/data"),
-        query=QuerySettings(format_params=(("format", "TSV"),)),
-    )
-
-    url = RES_SHARE.create_request_url(request_settings=settings)
-
-    assert url.startswith("https://example.test/data/NRG_IND_REN/1.0?")
-    assert _query(url)["format"] == "TSV"
-    assert "labels" not in _query(url)
-
-
-def test_request_url_settings_are_immutable() -> None:
-    new_url = "https://example.test"
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        REQUEST_URL_SETTINGS.endpoint.base_url = new_url  # type: ignore[misc]
-
-
 # --------------------------------------------------------------------
 # Labels
 # --------------------------------------------------------------------
@@ -155,11 +107,6 @@ def test_get_value_label_returns_text_after_separator(
     assert eurostat.get_value_label(coded_value) == label
 
 
-def test_get_value_label_accepts_another_separator() -> None:
-    label = eurostat.get_value_label("EL | Greece", separator=" | ")
-    assert label == "Greece"
-
-
 @pytest.mark.parametrize(
     ("coded_value", "code"),
     [
@@ -173,10 +120,6 @@ def test_get_value_code_returns_text_before_separator(
     coded_value: str, code: str
 ) -> None:
     assert eurostat.get_value_code(coded_value) == code
-
-
-def test_get_value_code_accepts_another_separator() -> None:
-    assert eurostat.get_value_code("EL | Greece", separator=" | ") == "EL"
 
 
 def test_required_columns_are_codes_including_geo() -> None:

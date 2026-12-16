@@ -25,7 +25,6 @@ import pandas as pd
 from myetl.transform.observations import (
     OBSERVATION_COLUMNS,
     DfFormatError,
-    ObservationColumns,
     Period,
     parse_period,
     require_columns,
@@ -122,12 +121,10 @@ class ColumnMelter:
     Attributes:
         key_columns: Columns kept on every row, e.g. country and year.
         value_columns: Columns turned into rows.
-        columns: Names of the variable and value columns written.
     """
 
     key_columns: tuple[str, ...]
     value_columns: tuple[str, ...]
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, wide_df: pd.DataFrame) -> pd.DataFrame:
         """Return the key columns plus a variable and a value column.
@@ -149,8 +146,8 @@ class ColumnMelter:
         return wide_df.melt(
             id_vars=list(self.key_columns),
             value_vars=list(self.value_columns),
-            var_name=self.columns.variable,
-            value_name=self.columns.value,
+            var_name=OBSERVATION_COLUMNS.variable,
+            value_name=OBSERVATION_COLUMNS.value,
         )
 
 
@@ -180,11 +177,9 @@ class ObservationBuilder:
 
     Attributes:
         source_columns: Where the parts of an observation are.
-        columns: Names of the observation columns.
     """
 
     source_columns: SourceColumns
-    columns: ObservationColumns = OBSERVATION_COLUMNS
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return country, period, variable and value columns.
@@ -200,7 +195,7 @@ class ObservationBuilder:
             DfFormatError: If a column is missing or a value is not
                 a number.
         """
-        source, target = self.source_columns, self.columns
+        source, target = self.source_columns, OBSERVATION_COLUMNS
         source_names = [source.country, source.period, source.variable]
         step_name = type(self).__name__
         require_columns(long_df, (*source_names, source.value), step_name)
@@ -249,13 +244,7 @@ def _parse_numbers(value_texts: pd.Series, step_name: str) -> pd.Series:
 
 @dataclass(frozen=True, slots=True)
 class PeriodParser:
-    """Transformer for replacing period text by year and sub-period.
-
-    Attributes:
-        columns: Names of the observation columns.
-    """
-
-    columns: ObservationColumns = OBSERVATION_COLUMNS
+    """Transformer for replacing period text by year and sub-period."""
 
     def apply(self, long_df: pd.DataFrame) -> pd.DataFrame:
         """Return observations with integer year and sub-period columns.
@@ -273,7 +262,7 @@ class PeriodParser:
             DfFormatError: If the period column is missing or a
                 period is not a year, half-year or month.
         """
-        columns = self.columns
+        columns = OBSERVATION_COLUMNS
         require_columns(long_df, (columns.period,), type(self).__name__)
 
         periods: dict[str, Period] = {
@@ -293,4 +282,4 @@ class PeriodParser:
             }
         )
 
-        return order_columns(parsed_df, columns)
+        return order_columns(parsed_df)
