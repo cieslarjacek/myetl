@@ -9,7 +9,7 @@ Bank indicator page), not by its exact URL.
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from recorded_snapshots import FIXTURE_DIRECTORY
+from recorded_snapshots import FIXTURE_DIR
 
 from myetl.sources import eurostat, owid, worldbank
 
@@ -17,15 +17,15 @@ from myetl.sources import eurostat, owid, worldbank
 class RecordedFixtureFetcher:
     """Serves recorded fixtures and keeps the URLs it was asked for."""
 
-    def __init__(self, fixture_directory: Path = FIXTURE_DIRECTORY) -> None:
-        """Serve the fixtures in ``fixture_directory``."""
-        self.fixture_directory = fixture_directory
+    def __init__(self, fixture_dir: Path = FIXTURE_DIR) -> None:
+        """Serve the fixtures in ``fixture_dir``."""
+        self.fixture_dir = fixture_dir
         self.requested_urls: list[str] = []
 
     def __call__(self, url: str) -> bytes:
         """Return the fixture of the resource ``url`` asks for."""
         self.requested_urls.append(url)
-        return (self.fixture_directory / _find_fixture_path(url)).read_bytes()
+        return (self.fixture_dir / _find_fixture_path(url)).read_bytes()
 
 
 def _find_fixture_path(url: str) -> Path:

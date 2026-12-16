@@ -65,9 +65,9 @@ OUTPUT_ENCODING: Final[str] = "utf-8"
 SOURCE_PIPELINES: Final[Mapping[str, tuple[SourcePipeline, ...]]] = (
     MappingProxyType(
         {
-            "owid": owid.PIPELINES,
-            "eurostat": eurostat.PIPELINES,
-            "worldbank": worldbank.PIPELINES,
+            owid_source.SOURCE_NAME: owid.PIPELINES,
+            eurostat_source.SOURCE_NAME: eurostat.PIPELINES,
+            worldbank_source.SOURCE_NAME: worldbank.PIPELINES,
         }
     )
 )

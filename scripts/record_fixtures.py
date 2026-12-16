@@ -309,7 +309,7 @@ def _record_eurostat_slice(
     response = eurostat_slice.dataset.fetch_csv(
         url_fetcher, eurostat_slice.period_range
     )
-    labels_found = geo_labels(response.content)
+    labels_found = collect_geo_labels(response.content)
     absent_labels = sorted(ISO3_BY_EUROSTAT_NAME.keys() - labels_found)
 
     if absent_labels:
@@ -319,7 +319,7 @@ def _record_eurostat_slice(
     return Fixture(fixture_path, response.url, response.content), labels_found
 
 
-def geo_labels(csv_content: bytes) -> frozenset[str]:
+def collect_geo_labels(csv_content: bytes) -> frozenset[str]:
     """Return the ``geo`` labels of a checked SDMX-CSV response.
 
     Columns are matched by code: with ``labels=both`` the header reads
@@ -517,12 +517,12 @@ def record_all(
     return RecordingResult(tuple(fixtures), tuple(failed_sources))
 
 
-def main(url_fetcher: Fetcher, root_directory: Path = FIXTURES_DIR) -> int:
+def main(url_fetcher: Fetcher, root_dir: Path = FIXTURES_DIR) -> int:
     """Record every source, then save the fixtures if all succeeded.
 
     Args:
         url_fetcher: A callable that downloads a URL.
-        root_directory: Fixtures directory.
+        root_dir: Fixtures directory.
 
     Returns:
         Process exit status: 0 on success, 1 if any source failed.
@@ -537,7 +537,7 @@ def main(url_fetcher: Fetcher, root_directory: Path = FIXTURES_DIR) -> int:
         )
         return 1
     manifest = save_fixtures(
-        recording_result.fixtures, root_directory, datetime.now(UTC)
+        recording_result.fixtures, root_dir, datetime.now(UTC)
     )
     report(
         "written",

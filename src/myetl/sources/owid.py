@@ -10,6 +10,7 @@ __all__ = [
     "KEY_COLUMNS",
     "REQUIRED_COLUMNS",
     "RESOURCE_CODE",
+    "SOURCE_NAME",
     "Column",
     "fetch_energy_csv",
 ]
@@ -25,6 +26,10 @@ from myetl.sources.response_validation import (
     read_csv_header,
     validate_columns,
 )
+
+#: The source's name: its snapshot file, its cache lock and its
+#: pipelines are keyed by it.
+SOURCE_NAME: Final[str] = "owid"
 
 #: Full energy dataset (about 9 MB), from its GitHub repository.
 ENERGY_CSV_URL: Final[str] = (

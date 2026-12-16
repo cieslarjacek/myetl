@@ -9,9 +9,9 @@ import pytest
 from recorded_responses import RecordedFixtureFetcher
 
 from myetl.__main__ import ExitCode, main
-from myetl.extract import CACHE_DIRECTORY_VARIABLE
+from myetl.extract import CACHE_DIR_VARIABLE
 from myetl.http_client import Fetcher, FetchError
-from myetl.load import OUTPUT_DIRECTORY_VARIABLE, OUTPUT_FILE_NAME
+from myetl.load import OUTPUT_DIR_VARIABLE, OUTPUT_FILE_NAME
 
 
 def open_fetcher(
@@ -35,12 +35,12 @@ def broken_fetcher(url: str) -> bytes:
 def environment(tmp_path: Path) -> dict[str, str]:
     """Environment with cache and output in a temporary directory."""
     return {
-        CACHE_DIRECTORY_VARIABLE: str(tmp_path / "cache"),
-        OUTPUT_DIRECTORY_VARIABLE: str(tmp_path / "output"),
+        CACHE_DIR_VARIABLE: str(tmp_path / "cache"),
+        OUTPUT_DIR_VARIABLE: str(tmp_path / "output"),
     }
 
 
-def test_run_writes_csv_to_output_directory_from_environment(
+def test_run_writes_csv_to_output_dir_from_environment(
     environment: dict[str, str], tmp_path: Path
 ) -> None:
     exit_code = main([], environment, open_fetcher(RecordedFixtureFetcher()))
@@ -52,15 +52,15 @@ def test_run_writes_csv_to_output_directory_from_environment(
 def test_output_dir_argument_overrides_environment(
     environment: dict[str, str], tmp_path: Path
 ) -> None:
-    output_directory = tmp_path / "elsewhere"
+    output_dir = tmp_path / "elsewhere"
 
     main(
-        ["--output-dir", str(output_directory)],
+        ["--output-dir", str(output_dir)],
         environment,
         open_fetcher(RecordedFixtureFetcher()),
     )
 
-    assert (output_directory / OUTPUT_FILE_NAME).exists()
+    assert (output_dir / OUTPUT_FILE_NAME).exists()
     assert not (tmp_path / "output").exists()
 
 
@@ -86,7 +86,7 @@ def test_unexpected_error_fails_with_traceback(
     assert "bug while fetching" in caplog.text
 
 
-def test_help_names_both_directory_variables(
+def test_help_names_both_dir_variables(
     environment: dict[str, str], capsys: pytest.CaptureFixture[str]
 ) -> None:
     with pytest.raises(SystemExit) as raised:

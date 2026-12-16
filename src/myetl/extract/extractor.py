@@ -119,9 +119,9 @@ def create_sources(current_year: int) -> tuple[Source, ...]:
         )
 
     return (
-        Source("owid", fetch_owid),
-        Source("eurostat", fetch_eurostat),
-        Source("worldbank", fetch_world_bank),
+        Source(owid.SOURCE_NAME, fetch_owid),
+        Source(eurostat.SOURCE_NAME, fetch_eurostat),
+        Source(worldbank.SOURCE_NAME, fetch_world_bank),
     )
 
 

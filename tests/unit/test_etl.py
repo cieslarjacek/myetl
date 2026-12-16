@@ -8,9 +8,9 @@ import pytest
 from recorded_responses import RecordedFixtureFetcher
 
 from myetl.etl import EtlSettings, run_etl
-from myetl.extract import CACHE_DIRECTORY_VARIABLE, SourceUnavailableError
+from myetl.extract import CACHE_DIR_VARIABLE, SourceUnavailableError
 from myetl.http_client import FetchError
-from myetl.load import OUTPUT_DIRECTORY_VARIABLE
+from myetl.load import OUTPUT_DIR_VARIABLE
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 ONE_HOUR_LATER = datetime(2026, 11, 30, 13, 0, tzinfo=UTC)
@@ -42,13 +42,13 @@ def settings(tmp_path: Path) -> EtlSettings:
 
 def test_settings_come_from_environment() -> None:
     environment = {
-        CACHE_DIRECTORY_VARIABLE: "/srv/cache",
-        OUTPUT_DIRECTORY_VARIABLE: "/srv/output",
+        CACHE_DIR_VARIABLE: "/srv/cache",
+        OUTPUT_DIR_VARIABLE: "/srv/output",
     }
 
     settings = EtlSettings.from_environment(environment)
 
-    assert settings.cache_directory == Path("/srv/cache")
+    assert settings.cache_dir == Path("/srv/cache")
     assert settings.output_path == Path("/srv/output/myetl.csv")
 
 

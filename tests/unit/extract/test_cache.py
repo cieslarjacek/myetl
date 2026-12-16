@@ -13,15 +13,15 @@ from pathlib import Path
 import pytest
 
 from myetl.extract.cache import (
-    CACHE_DIRECTORY_VARIABLE,
-    DEFAULT_CACHE_DIRECTORY,
+    CACHE_DIR_VARIABLE,
+    DEFAULT_CACHE_DIR,
     DEFAULT_CACHE_POLICY,
     CachePolicy,
     Freshness,
     SnapshotCache,
-    cache_directory_from_environment,
     classify_age,
     describe_age,
+    read_cache_dir,
     utc_now,
 )
 from myetl.extract.snapshot import Snapshot, encode_snapshot
@@ -138,24 +138,20 @@ def test_describe_age_truncates_to_minutes(
 # --------------------------------------------------------------------
 
 
-def test_cache_directory_defaults_when_variable_unset() -> None:
-    assert cache_directory_from_environment({}) == DEFAULT_CACHE_DIRECTORY
+def test_cache_dir_defaults_when_variable_unset() -> None:
+    assert read_cache_dir({}) == DEFAULT_CACHE_DIR
 
 
-def test_cache_directory_defaults_when_variable_empty() -> None:
-    environment = {CACHE_DIRECTORY_VARIABLE: ""}
+def test_cache_dir_defaults_when_variable_empty() -> None:
+    environment = {CACHE_DIR_VARIABLE: ""}
 
-    assert cache_directory_from_environment(environment) == (
-        DEFAULT_CACHE_DIRECTORY
-    )
+    assert read_cache_dir(environment) == DEFAULT_CACHE_DIR
 
 
-def test_cache_directory_comes_from_variable() -> None:
-    environment = {CACHE_DIRECTORY_VARIABLE: "/var/cache/myetl"}
+def test_cache_dir_comes_from_variable() -> None:
+    environment = {CACHE_DIR_VARIABLE: "/var/cache/myetl"}
 
-    assert cache_directory_from_environment(environment) == Path(
-        "/var/cache/myetl"
-    )
+    assert read_cache_dir(environment) == Path("/var/cache/myetl")
 
 
 # --------------------------------------------------------------------
@@ -259,7 +255,7 @@ def test_read_rejects_unsafe_source_name(tmp_path: Path) -> None:
 # --------------------------------------------------------------------
 
 
-def test_lock_creates_directory_and_lock_file(tmp_path: Path) -> None:
+def test_lock_creates_dir_and_lock_file(tmp_path: Path) -> None:
     cache = SnapshotCache(tmp_path / "new" / "cache")
 
     with cache.lock("owid"):

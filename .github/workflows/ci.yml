@@ -181,7 +181,7 @@ jobs:
         run: make test-integration
         env:
           # The tests save each service container's log here.
-          INTEGRATION_LOG_DIRECTORY: ${{ runner.temp }}/container-logs
+          INTEGRATION_LOG_DIR: ${{ runner.temp }}/container-logs
 
       - name: Keep the container logs of a failed run
         if: failure()
