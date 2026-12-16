@@ -7,7 +7,7 @@ code, Eurostat by its English label (its responses carry no ISO code).
 
 __all__ = [
     "COUNTRIES",
-    "FIRST_YEAR",
+    "DEFAULT_FIRST_YEAR",
     "ISO3_BY_EUROSTAT_NAME",
     "ISO3_BY_ISO3",
     "Country",
@@ -115,4 +115,4 @@ ISO3_BY_EUROSTAT_NAME: Final[Mapping[str, str]] = MappingProxyType(
 )
 
 #: First year in the output. The last year comes from the data.
-FIRST_YEAR: Final[int] = 2000
+DEFAULT_FIRST_YEAR: Final[int] = 2000

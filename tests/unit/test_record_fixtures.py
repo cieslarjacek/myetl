@@ -102,7 +102,7 @@ def world_bank_pages(
             for country in COUNTRIES[page_offset::total_pages]
         ]
         url = indicator.create_request_url(
-            recorder.SLICE_YEARS,
+            recorder.DEFAULT_SLICE_YEARS,
             page_number,
             page_size=recorder.DEFAULT_WORLD_BANK_PAGE_SIZE,
         )
@@ -308,7 +308,7 @@ def test_world_bank_records_every_page_of_every_indicator() -> None:
 
 def test_world_bank_error_message_fails() -> None:
     first_page_url = worldbank.GDP_PPP.create_request_url(
-        recorder.SLICE_YEARS,
+        recorder.DEFAULT_SLICE_YEARS,
         worldbank.FIRST_PAGE_NUMBER,
         page_size=recorder.DEFAULT_WORLD_BANK_PAGE_SIZE,
     )
@@ -336,7 +336,9 @@ def test_world_bank_single_page_fails() -> None:
 
 
 def test_main_saves_fixtures_and_manifest(tmp_path: Path) -> None:
-    exit_status = recorder.main(create_url_fetcher(all_responses()), tmp_path)
+    exit_status = recorder.main(
+        create_url_fetcher(all_responses()), root_dir=tmp_path
+    )
 
     manifest = json.loads((tmp_path / recorder.MANIFEST_NAME).read_text())
     assert exit_status == 0
@@ -351,7 +353,9 @@ def test_main_writes_nothing_when_a_source_fails(tmp_path: Path) -> None:
     canned_responses = all_responses()
     del canned_responses[owid.ENERGY_CSV_URL]
 
-    exit_status = recorder.main(create_url_fetcher(canned_responses), tmp_path)
+    exit_status = recorder.main(
+        create_url_fetcher(canned_responses), root_dir=tmp_path
+    )
 
     assert exit_status == 1
     assert list(tmp_path.iterdir()) == []
@@ -363,7 +367,7 @@ def test_failed_source_is_reported_with_error_type_and_message(
     canned_responses = all_responses()
     del canned_responses[owid.ENERGY_CSV_URL]
 
-    recorder.main(create_url_fetcher(canned_responses), tmp_path)
+    recorder.main(create_url_fetcher(canned_responses), root_dir=tmp_path)
 
     expected_line = f"FAILED owid: FetchError: HTTP 404: {owid.ENERGY_CSV_URL}"
     assert expected_line in capsys.readouterr().err

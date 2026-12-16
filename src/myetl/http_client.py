@@ -9,7 +9,7 @@ or an ``httpx2`` mock transport, so no test touches the network.
 __all__ = [
     "DEFAULT_REQUEST_TIMEOUTS",
     "DEFAULT_RETRY_POLICY",
-    "USER_AGENT",
+    "DEFAULT_USER_AGENT",
     "FetchError",
     "Fetcher",
     "HttpFetcher",
@@ -34,7 +34,7 @@ from myetl import __version__
 type Fetcher = Callable[[str], bytes]
 
 #: Identifies the pipeline to the data providers.
-USER_AGENT: Final[str] = (
+DEFAULT_USER_AGENT: Final[str] = (
     f"myetl/{__version__} (+https://github.com/cieslarjacek/myetl)"
 )
 
@@ -130,8 +130,9 @@ DEFAULT_REQUEST_TIMEOUTS: Final[RequestTimeouts] = RequestTimeouts()
 
 
 def create_http_client(
+    *,
     timeouts: RequestTimeouts = DEFAULT_REQUEST_TIMEOUTS,
-    user_agent: str = USER_AGENT,
+    user_agent: str = DEFAULT_USER_AGENT,
 ) -> httpx2.Client:
     """Create the HTTP client the pipeline uses by default.
 

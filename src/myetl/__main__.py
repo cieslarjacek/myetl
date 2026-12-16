@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from myetl.etl import LOG_FORMAT, EtlJob, EtlSettings, FetcherFactory
+from myetl.etl import DEFAULT_LOG_FORMAT, EtlJob, EtlSettings, FetcherFactory
 from myetl.extract import (
     CACHE_DIR_VARIABLE,
     DEFAULT_CACHE_DIR,
@@ -122,7 +122,7 @@ def _describe_environment() -> str:
     )
 
 
-def _configure_logging(log_format: str = LOG_FORMAT) -> None:
+def _configure_logging(*, log_format: str = DEFAULT_LOG_FORMAT) -> None:
     """Log INFO and above to the console."""
     logging.basicConfig(level=logging.INFO, format=log_format)
 

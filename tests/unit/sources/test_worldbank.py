@@ -47,7 +47,7 @@ def test_world_bank_url() -> None:
 def test_world_bank_url_defaults_to_first_page_and_pipeline_size() -> None:
     url = worldbank.POPULATION.create_request_url(YEARS)
     assert _query(url)["page"] == "1"
-    assert _query(url)["per_page"] == str(worldbank.PAGE_SIZE)
+    assert _query(url)["per_page"] == str(worldbank.DEFAULT_PAGE_SIZE)
     assert "date=1990:2025" in url
 
 
@@ -137,6 +137,27 @@ def test_parse_page_with_unexpected_shape_fails(page_document: object) -> None:
         worldbank.parse_page(page_response(page_document))
 
 
+def test_parse_page_error_quotes_default_excerpt_length() -> None:
+    long_document = {"message": "x" * 1000}
+
+    with pytest.raises(ResponseFormatError) as raised:
+        worldbank.parse_page(page_response(long_document))
+
+    excerpt = raised.value.problem.split("[metadata, rows]: ", 1)[1]
+    assert len(excerpt) == worldbank.DEFAULT_ERROR_EXCERPT_CHARACTERS
+
+
+def test_parse_page_error_quotes_given_excerpt_length() -> None:
+    long_document = {"message": "x" * 1000}
+
+    with pytest.raises(ResponseFormatError) as raised:
+        worldbank.parse_page(
+            page_response(long_document), error_excerpt_characters=10
+        )
+
+    assert raised.value.problem.endswith("[metadata, rows]: {'message'")
+
+
 def test_parse_page_of_invalid_json_fails() -> None:
     html_response = SourceResponse(
         worldbank.POPULATION.code, PAGE_URL, b"<html>Unavailable</html>"
@@ -208,7 +229,9 @@ def test_fetch_indicators_covers_every_page_of_every_indicator() -> None:
     paged_api = PagedApiFake(total_pages=2)
 
     page_responses = worldbank.fetch_indicators(
-        paged_api.serve_page, worldbank.PIPELINE_INDICATORS, YEARS
+        paged_api.serve_page,
+        YEARS,
+        indicators=worldbank.PIPELINE_INDICATORS,
     )
 
     expected_urls = [

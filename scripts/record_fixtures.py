@@ -100,7 +100,7 @@ type Recorder = Callable[[Fetcher], list[Fixture]]
 # ----------------------------------------------------------------------
 
 #: Years in the fixture slice.
-SLICE_YEARS: Final[YearRange] = YearRange(2008, 2009)
+DEFAULT_SLICE_YEARS: Final[YearRange] = YearRange(2008, 2009)
 
 #: Eurostat time ranges. The sub-annual ones end mid-year on purpose.
 #: The monthly one starts in 2017, when the renewable and combustible
@@ -115,20 +115,20 @@ EUROSTAT_SLICES: Final[tuple[EurostatSlice, ...]] = (
 DEFAULT_WORLD_BANK_PAGE_SIZE: Final[int] = 200
 
 #: Output locations (this file lives in ``<repo>/scripts/``).
-FIXTURES_DIR: Final[Path] = (
+DEFAULT_FIXTURES_DIR: Final[Path] = (
     Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 )
 MANIFEST_NAME: Final[str] = "manifest.json"
 OWID_FIXTURE: Final[Path] = Path("owid") / "owid-energy-data.csv"
 
 #: Tells the source servers that a recording, not the pipeline, runs.
-USER_AGENT: Final[str] = (
+DEFAULT_USER_AGENT: Final[str] = (
     f"myetl-fixture-recorder/{__version__}"
     " (+https://github.com/cieslarjacek/myetl)"
 )
 
 #: Console log format: the HTTP client logs each request and retry.
-LOG_FORMAT: Final[str] = "%(levelname)s %(message)s"
+DEFAULT_LOG_FORMAT: Final[str] = "%(levelname)s %(message)s"
 
 #: Logger of the httpx2 library. At INFO it repeats every request that
 #: :class:`~myetl.http_client.HttpFetcher` already logs.
@@ -223,7 +223,12 @@ def validate_countries(
 # ----------------------------------------------------------------------
 
 
-def record_owid(url_fetcher: Fetcher) -> list[Fixture]:
+def record_owid(
+    url_fetcher: Fetcher,
+    *,
+    year_range: YearRange = DEFAULT_SLICE_YEARS,
+    country_keys: Mapping[str, str] = ISO3_BY_ISO3,
+) -> list[Fixture]:
     """Download the OWID energy CSV and keep the slice years.
 
     All countries, regions and columns are kept; rows are copied
@@ -231,6 +236,8 @@ def record_owid(url_fetcher: Fetcher) -> list[Fixture]:
 
     Args:
         url_fetcher: A callable that downloads a URL.
+        year_range: Years kept in the fixture.
+        country_keys: ISO3 code -> ISO3 code of the countries in scope.
 
     Returns:
         One fixture with the slice rows.
@@ -246,12 +253,12 @@ def record_owid(url_fetcher: Fetcher) -> list[Fixture]:
     year_column_index = csv_header.index(owid.Column.YEAR)
     iso_column_index = csv_header.index(owid.Column.ISO_CODE)
     slice_rows = [
-        row for row in rows if int(row[year_column_index]) in SLICE_YEARS
+        row for row in rows if int(row[year_column_index]) in year_range
     ]
 
     validate_countries(
         (row[iso_column_index] for row in slice_rows),
-        ISO3_BY_ISO3.keys(),
+        country_keys.keys(),
         "OWID",
     )
     slice_csv = to_csv_bytes(csv_header, slice_rows)
@@ -264,7 +271,12 @@ def record_owid(url_fetcher: Fetcher) -> list[Fixture]:
 # ----------------------------------------------------------------------
 
 
-def record_eurostat(url_fetcher: Fetcher) -> list[Fixture]:
+def record_eurostat(
+    url_fetcher: Fetcher,
+    *,
+    eurostat_slices: Sequence[EurostatSlice] = EUROSTAT_SLICES,
+    country_keys: Mapping[str, str] = ISO3_BY_EUROSTAT_NAME,
+) -> list[Fixture]:
     """Fetch every Eurostat dataset for its slice time range.
 
     A country missing from one dataset is reported but allowed (it
@@ -273,6 +285,9 @@ def record_eurostat(url_fetcher: Fetcher) -> list[Fixture]:
 
     Args:
         url_fetcher: A callable that downloads a URL.
+        eurostat_slices: Datasets and the time range of each.
+        country_keys: Eurostat label -> ISO3 code of the countries in
+            scope.
 
     Returns:
         One SDMX-CSV fixture per dataset, stored byte for byte.
@@ -283,22 +298,29 @@ def record_eurostat(url_fetcher: Fetcher) -> list[Fixture]:
     """
     fixtures: list[Fixture] = []
     labels_seen: set[str] = set()
-    for eurostat_slice in EUROSTAT_SLICES:
-        fixture, labels = _record_eurostat_slice(url_fetcher, eurostat_slice)
+    for eurostat_slice in eurostat_slices:
+        fixture, labels = _record_eurostat_slice(
+            url_fetcher, eurostat_slice, country_keys=country_keys
+        )
         fixtures.append(fixture)
         labels_seen |= labels
-    validate_countries(labels_seen, ISO3_BY_EUROSTAT_NAME.keys(), "Eurostat")
+    validate_countries(labels_seen, country_keys.keys(), "Eurostat")
     return fixtures
 
 
 def _record_eurostat_slice(
-    url_fetcher: Fetcher, eurostat_slice: EurostatSlice
+    url_fetcher: Fetcher,
+    eurostat_slice: EurostatSlice,
+    *,
+    country_keys: Mapping[str, str] = ISO3_BY_EUROSTAT_NAME,
 ) -> tuple[Fixture, frozenset[str]]:
     """Fetch one Eurostat slice and note countries it has no data for.
 
     Args:
         url_fetcher: A callable that downloads a URL.
         eurostat_slice: Dataset and time range to request.
+        country_keys: Eurostat label -> ISO3 code of the countries in
+            scope.
 
     Returns:
         The fixture and the ``geo`` labels found in it.
@@ -308,7 +330,7 @@ def _record_eurostat_slice(
         url_fetcher, eurostat_slice.period_range
     )
     labels_found = collect_geo_labels(response.content)
-    absent_labels = sorted(ISO3_BY_EUROSTAT_NAME.keys() - labels_found)
+    absent_labels = sorted(country_keys.keys() - labels_found)
 
     if absent_labels:
         report("note", f"{dataset_code} has no data for: {absent_labels}")
@@ -346,30 +368,45 @@ def collect_geo_labels(csv_content: bytes) -> frozenset[str]:
 # ----------------------------------------------------------------------
 
 
-def record_world_bank(url_fetcher: Fetcher) -> list[Fixture]:
+def record_world_bank(
+    url_fetcher: Fetcher,
+    *,
+    indicators: Iterable[worldbank.Indicator] = (
+        worldbank.PIPELINE_INDICATORS
+    ),
+) -> list[Fixture]:
     """Fetch every page of every World Bank indicator for the slice.
 
     Args:
         url_fetcher: A callable that downloads a URL.
+        indicators: Indicators to request.
 
     Returns:
         The page fixtures of all indicators.
     """
     return [
         fixture
-        for indicator in worldbank.PIPELINE_INDICATORS
+        for indicator in indicators
         for fixture in _record_indicator(url_fetcher, indicator)
     ]
 
 
 def _record_indicator(
-    url_fetcher: Fetcher, indicator: worldbank.Indicator
+    url_fetcher: Fetcher,
+    indicator: worldbank.Indicator,
+    *,
+    year_range: YearRange = DEFAULT_SLICE_YEARS,
+    page_size: int = DEFAULT_WORLD_BANK_PAGE_SIZE,
+    country_keys: Mapping[str, str] = ISO3_BY_ISO3,
 ) -> list[Fixture]:
     """Fetch every page of one indicator.
 
     Args:
         url_fetcher: A callable that downloads a URL.
         indicator: Indicator to request.
+        year_range: Years to request.
+        page_size: Rows per page, small enough for several pages.
+        country_keys: ISO3 code -> ISO3 code of the countries in scope.
 
     Returns:
         One fixture per page: ``worldbank/{code}/page-{n}.json``.
@@ -381,7 +418,7 @@ def _record_indicator(
     """
     source_name = f"World Bank {indicator.code}"
     page_responses = indicator.fetch_pages(
-        url_fetcher, SLICE_YEARS, page_size=DEFAULT_WORLD_BANK_PAGE_SIZE
+        url_fetcher, year_range, page_size=page_size
     )
     indicator_folder = Path("worldbank") / indicator.code
     fixtures: list[Fixture] = []
@@ -400,7 +437,7 @@ def _record_indicator(
             Fixture(fixture_path, page_response.url, indented_json)
         )
 
-    validate_countries(country_codes_found, ISO3_BY_ISO3.keys(), source_name)
+    validate_countries(country_codes_found, country_keys.keys(), source_name)
     if len(fixtures) < 2:
         raise RecordingError(
             f"{source_name} fits on one page; lower page size"
@@ -485,7 +522,7 @@ RECORDERS: Final[Mapping[str, Recorder]] = MappingProxyType(
 
 
 def record_all(
-    url_fetcher: Fetcher, recorders: Mapping[str, Recorder] = RECORDERS
+    url_fetcher: Fetcher, *, recorders: Mapping[str, Recorder] = RECORDERS
 ) -> RecordingResult:
     """Run every recorder; a failing source does not stop the others.
 
@@ -515,7 +552,9 @@ def record_all(
     return RecordingResult(tuple(fixtures), tuple(failed_sources))
 
 
-def main(url_fetcher: Fetcher, root_dir: Path = FIXTURES_DIR) -> int:
+def main(
+    url_fetcher: Fetcher, *, root_dir: Path = DEFAULT_FIXTURES_DIR
+) -> int:
     """Record every source, then save the fixtures if all succeeded.
 
     Args:
@@ -545,15 +584,23 @@ def main(url_fetcher: Fetcher, root_dir: Path = FIXTURES_DIR) -> int:
     return 0
 
 
-def record_live_sources() -> int:
+def record_live_sources(
+    *,
+    log_format: str = DEFAULT_LOG_FORMAT,
+    user_agent: str = DEFAULT_USER_AGENT,
+) -> int:
     """Record the live sources over HTTPS; the script's entry point.
+
+    Args:
+        log_format: Console log format.
+        user_agent: ``User-Agent`` header of every request.
 
     Returns:
         Process exit status of :func:`main`.
     """
-    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+    logging.basicConfig(level=logging.INFO, format=log_format)
     logging.getLogger(HTTPX2_LOGGER).setLevel(logging.WARNING)
-    with create_http_client(user_agent=USER_AGENT) as client:
+    with create_http_client(user_agent=user_agent) as client:
         return main(HttpFetcher(client))
 
 

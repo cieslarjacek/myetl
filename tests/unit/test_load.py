@@ -4,9 +4,9 @@ import stat
 from pathlib import Path
 
 from myetl.load import (
+    DEFAULT_FILE_MODE,
     DEFAULT_OUTPUT_DIR,
     OUTPUT_DIR_VARIABLE,
-    WRITTEN_FILE_MODE,
     read_output_dir,
     write_file_atomically,
 )
@@ -56,7 +56,7 @@ def test_written_file_is_readable_by_other_users(tmp_path: Path) -> None:
 
     write_file_atomically(b"year\n", file_path)
 
-    assert stat.S_IMODE(file_path.stat().st_mode) == WRITTEN_FILE_MODE
+    assert stat.S_IMODE(file_path.stat().st_mode) == DEFAULT_FILE_MODE
 
 
 def test_replaced_file_gets_written_file_mode(tmp_path: Path) -> None:
@@ -66,4 +66,4 @@ def test_replaced_file_gets_written_file_mode(tmp_path: Path) -> None:
 
     write_file_atomically(b"new\n", file_path)
 
-    assert stat.S_IMODE(file_path.stat().st_mode) == WRITTEN_FILE_MODE
+    assert stat.S_IMODE(file_path.stat().st_mode) == DEFAULT_FILE_MODE

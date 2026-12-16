@@ -54,7 +54,7 @@ PIPELINES: Final[tuple[SourcePipeline, ...]] = (
             ObservationBuilder(_RECORD_COLUMNS),
             PeriodParser(),
             CountryFilter(scope.ISO3_BY_ISO3),
-            YearFilter(scope.FIRST_YEAR),
+            YearFilter(scope.DEFAULT_FIRST_YEAR),
             VariablesSelector(
                 MappingProxyType(
                     {

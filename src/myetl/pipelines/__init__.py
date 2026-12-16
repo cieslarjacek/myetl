@@ -9,8 +9,9 @@
    as the output data frame, one row per country and year, and its CSV.
 
 Every pipeline returns observations for the countries in scope, keyed
-by ISO3 code, one value per year from :data:`myetl.scope.FIRST_YEAR`,
-with output column names as variables.
+by ISO3 code, one value per year from
+:data:`myetl.scope.DEFAULT_FIRST_YEAR`, with output column names as
+variables.
 """
 
 __all__ = ["SourcePipeline"]

@@ -58,7 +58,7 @@ def test_eurostat_names_map_to_iso3() -> None:
 
 
 def test_first_year() -> None:
-    assert scope.FIRST_YEAR == 2000
+    assert scope.DEFAULT_FIRST_YEAR == 2000
 
 
 # --------------------------------------------------------------------

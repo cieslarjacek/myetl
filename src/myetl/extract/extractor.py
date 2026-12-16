@@ -111,12 +111,10 @@ def create_sources(current_year: int) -> tuple[Source, ...]:
         return (owid.fetch_energy_csv(url_fetcher),)
 
     def fetch_eurostat(url_fetcher: Fetcher) -> tuple[SourceResponse, ...]:
-        return eurostat.fetch_datasets(url_fetcher, eurostat.PIPELINE_DATASETS)
+        return eurostat.fetch_datasets(url_fetcher)
 
     def fetch_world_bank(url_fetcher: Fetcher) -> tuple[SourceResponse, ...]:
-        return worldbank.fetch_indicators(
-            url_fetcher, worldbank.PIPELINE_INDICATORS, world_bank_years
-        )
+        return worldbank.fetch_indicators(url_fetcher, world_bank_years)
 
     return (
         Source(owid.SOURCE_NAME, fetch_owid),

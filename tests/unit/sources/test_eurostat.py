@@ -225,7 +225,7 @@ def test_fetch_datasets_requests_each_dataset_full_range() -> None:
         return sdmx_csv()
 
     dataset_responses = eurostat.fetch_datasets(
-        fetch_and_record, eurostat.PIPELINE_DATASETS
+        fetch_and_record, datasets=eurostat.PIPELINE_DATASETS
     )
 
     assert requested_urls == [
@@ -250,7 +250,7 @@ def test_fetch_tags_response_with_dataset_code() -> None:
 
 def test_fetch_datasets_tags_each_response_with_its_dataset() -> None:
     dataset_responses = eurostat.fetch_datasets(
-        lambda url: sdmx_csv(), eurostat.PIPELINE_DATASETS
+        lambda url: sdmx_csv(), datasets=eurostat.PIPELINE_DATASETS
     )
 
     assert [response.resource_code for response in dataset_responses] == [

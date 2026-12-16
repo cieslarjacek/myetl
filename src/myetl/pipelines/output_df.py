@@ -7,9 +7,9 @@
    years, adds the key columns and rounds each column.
 3. :func:`format_csv` writes the data frame as CSV.
 
-The grid runs from :data:`myetl.scope.FIRST_YEAR` to the latest year
-in which any source has an annual value. A missing value stays empty;
-nothing is filled in.
+The grid runs from :data:`myetl.scope.DEFAULT_FIRST_YEAR` to the
+latest year in which any source has an annual value. A missing value
+stays empty; nothing is filled in.
 """
 
 __all__ = [
@@ -246,6 +246,7 @@ def transform_snapshots(snapshots: Mapping[str, Snapshot]) -> pd.DataFrame:
 
 def run_source_pipelines(
     snapshots: Mapping[str, Snapshot],
+    *,
     source_pipelines: Mapping[
         str, tuple[SourcePipeline, ...]
     ] = SOURCE_PIPELINES,
@@ -274,8 +275,9 @@ def run_source_pipelines(
 
 def build_output_df(
     long_df: pd.DataFrame,
+    *,
     countries: tuple[scope.Country, ...] = scope.COUNTRIES,
-    first_year: int = scope.FIRST_YEAR,
+    first_year: int = scope.DEFAULT_FIRST_YEAR,
     output_columns: tuple[OutputColumn, ...] = OUTPUT_COLUMNS,
     derived_steps: tuple[DfStep, ...] = DERIVED_STEPS,
 ) -> pd.DataFrame:

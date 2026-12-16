@@ -253,7 +253,7 @@ class SnapshotCache:
         Written by :func:`myetl.load.write_file_atomically`: under a
         temporary name in the same directory, flushed to disk, renamed
         over the old one, with the mode
-        :data:`myetl.load.WRITTEN_FILE_MODE`.
+        :data:`myetl.load.DEFAULT_FILE_MODE`.
 
         Args:
             snapshot: Snapshot to store.

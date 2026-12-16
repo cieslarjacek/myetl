@@ -6,7 +6,7 @@ a caller can show the whole run by listening to the ``myetl`` loggers.
 """
 
 __all__ = [
-    "LOG_FORMAT",
+    "DEFAULT_LOG_FORMAT",
     "EtlJob",
     "EtlSettings",
     "FetcherFactory",
@@ -37,7 +37,9 @@ from myetl.load import (
 from myetl.pipelines.output_df import format_csv, transform_snapshots
 
 #: Log line format of a run: time, level, logger and message.
-LOG_FORMAT: Final[str] = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+DEFAULT_LOG_FORMAT: Final[str] = (
+    "%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
 
 #: Opens a URL fetcher for one run and closes it afterwards.
 type FetcherFactory = Callable[[], AbstractContextManager[Fetcher]]
