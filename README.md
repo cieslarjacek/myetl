@@ -184,6 +184,10 @@ A prod tag is never moved, so each prod release needs a new version in
 `pyproject.toml`. The build also fills the layer cache that pull
 requests into `develop` reuse.
 
+Updating the pinned actions, base images and tool versions, and
+diagnosing a CI or CD run, are described in
+[docs/ci-cd-maintenance.md](docs/ci-cd-maintenance.md).
+
 ### Branches and releases
 
 The project uses trunk-based development: `develop` is the only
